@@ -209,7 +209,7 @@ function MapView({ bounds, onNote }: { bounds: Bounds; onNote: MapNote }) {
         fitBoundsOptions: { padding: BOUNDS_PADDING_PX },
         transformRequest: createTransformRequest(
           config.gatewayUrl,
-          () => auth.getIdToken(),
+          () => auth.getAccessToken(),
           () => void auth.clearAndSignIn(currentPath()),
         ),
       })

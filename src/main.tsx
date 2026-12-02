@@ -38,7 +38,7 @@ function render(node: ReactNode) {
 async function start() {
   const config = await loadConfig()
   const instance = await fetchInstanceMetadata(config.gatewayUrl)
-  const auth = Auth.create(instance.authIssuerUrl, config.clientId)
+  const auth = Auth.create(instance.authIssuerUrl, config.clientId, config.scope)
   await auth.start()
   const transport = createTransport(config.gatewayUrl, auth)
   const queryClient = createQueryClient(auth)
