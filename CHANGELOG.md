@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/civil-labs/opencama-record-keeper/compare/v0.3.1...v0.4.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* config.json needs "scope", the full scope string the app signs in with; it must include openid and should include offline_access. The app now sends the access token to Civil OS, not the ID token. For Civil OS v0.9.0 with Dex, use "openid profile email offline_access audience:server:client_id:<audience>". Upgrade in this order: create the audience client in Dex with this app's client ID in its trustedPeers (until then, Dex refuses sign-in for that scope); then deploy this release with the new config.json (it works with Civil OS v0.8.0); then upgrade Civil OS to v0.9.0.
+
+### Features
+
+* call Civil OS with access tokens for its audience ([66d771e](https://github.com/civil-labs/opencama-record-keeper/commit/66d771e8fdd56c2413d3d1147a7f53030e5b7c00))
+
 ## [0.3.1](https://github.com/civil-labs/opencama-record-keeper/compare/v0.3.0...v0.3.1) (2026-11-26)
 
 
