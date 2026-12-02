@@ -19,8 +19,9 @@ In **Settings → Rules → Rulesets**, a ruleset for `main`:
   - `check`: typecheck, lint, unit tests, build, and the promotion script's test;
   - `image`: builds the image and runs `scripts/image-test.sh` against it.
 - [x] Require **`conventional-title`** too (added 2026-11-20, after #14 merged). It runs
-  from `main`'s copy of `pr-title.yml` (`pull_request_target`), so it couldn't report
-  on the PR that added it.
+  on `pull_request`, from the PR's own copy of `pr-title.yml`. It used
+  `pull_request_target` until GitHub began blocking that trigger on public repositories
+  by default (2026-12-02).
 
 ## 2. release-please App and its credentials
 
