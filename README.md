@@ -26,6 +26,8 @@ npm run dev       # http://localhost:3000
 
 The dev server must run on port 3000, the redirect URI registered for the local
 stack's `record-keeper-dev` client (a public client, added in civil-os #60).
+`public/config.json` asks for the `civil-os` audience, so the local stack must be Civil
+OS v0.9.0 or later, whose Dex trusts `record-keeper-dev` for it (civil-os #138).
 
 | Script | What |
 |---|---|
@@ -66,13 +68,34 @@ the next load.
 |---|---|
 | `gatewayUrl` | The Civil OS gateway's base URL, with no trailing slash. The app asks it for the instance's OIDC issuer. |
 | `clientId` | The OIDC client ID the app signs in with. |
+| `scope` | Required. The full scope the app signs in with, space-separated. It must include `openid`, and should include `offline_access`: without it the IdP issues no refresh token, so sessions end when the access token expires. For Civil OS v0.9.0 with Dex, use `openid profile email offline_access audience:server:client_id:<audience>`, where `<audience>` is the gateway's `CIVIL_OS_GATEWAY_AUDIENCE`. |
 | `basemapStyleUrl` | A MapLibre style JSON URL for the basemap. |
 
 The instance has to accept the app:
 
-- The gateway lists `clientId` in `CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS`.
+- The gateway lists `clientId` in `CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS`. From Civil
+  OS v0.9.0 the gateway also checks that the access token's audience is its
+  `CIVIL_OS_GATEWAY_AUDIENCE`, and matches `clientId` against the token's `azp`.
 - The IdP has `clientId` as a public client (PKCE, no secret), with
   `<app origin>/callback` as a redirect URI, and allows the app's origin for CORS.
+- The IdP lets `clientId` ask for the gateway's audience. With Dex, that's a static
+  client whose ID is the audience, with `clientId` in its `trustedPeers`. Without it,
+  Dex refuses the sign-in.
+
+The app sends the gateway its **access token**, not the ID token, and a session lasts
+as long as the access token.
+
+**Upgrading to v0.4.0,** in this order:
+
+1. With Dex, create the audience client, with this app's `clientId` in its
+   `trustedPeers`. Until it exists, an app that asks for the audience can't sign anyone
+   in.
+2. Deploy v0.4.0 with `scope` in `config.json`. Without it the app shows a config error
+   at startup, while `GET /config.json` still answers 200. It works with Civil OS v0.8.0.
+3. Upgrade Civil OS to v0.9.0, with `CIVIL_OS_GATEWAY_AUDIENCE` set.
+
+Users signed in before the upgrade hold a token without the audience. Once the gateway
+is on v0.9.0, their next request gets 401 and the app signs them in again, once.
 
 The image sends a Content Security Policy that names no origins
 (`script-src 'self'; style-src 'self'` and other fixed directives). To restrict
@@ -97,5 +120,7 @@ comment explains why it exists.
 - [`docs/mvp/plan.md`](docs/mvp/plan.md): the order it's built in.
 - [`docs/packaging/`](docs/packaging/): the container image, CI publishing and
   releases (intent, spec and plan).
+- [`docs/civil-os-access-tokens/`](docs/civil-os-access-tokens/): calling Civil OS
+  with access tokens for its audience (intent, spec, plan and smoke checklist).
 - [`docs/github-setup.md`](docs/github-setup.md): the repository settings CI and
   releases need.

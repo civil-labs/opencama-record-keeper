@@ -6,7 +6,7 @@
 | **Date** | 2026-11-15 |
 | **Status** | Draft. Accepted when merged, after [`intent.md`](intent.md). |
 | **Intent** | [`intent.md`](intent.md) |
-| **Changed by** | [`../civil-os-0.6/spec.md`](../civil-os-0.6/spec.md): public API 0.5's service names and SDK pin. [`../improvement-page/spec.md`](../improvement-page/spec.md): the improvement route, the party page's Improvements section, and the 0.6.1 pin. |
+| **Changed by** | [`../civil-os-0.6/spec.md`](../civil-os-0.6/spec.md): public API 0.5's service names and SDK pin. [`../improvement-page/spec.md`](../improvement-page/spec.md): the improvement route, the party page's Improvements section, and the 0.6.1 pin. [`../civil-os-access-tokens/spec.md`](../civil-os-access-tokens/spec.md): the scope comes from `config.json`, the app sends the access token, and the session follows its expiry. |
 
 This spec sets out the contract for the MVP: stack, config, auth, routes, what
 each page shows, and how it's tested. The order of the work goes in `plan.md`.
@@ -71,6 +71,8 @@ gateway on `127.0.0.1:8080` and Dex on `127.0.0.1:5556`.
    - `redirect_uri` = `{origin}/callback`;
    - `response_type: code`, and scope `openid profile email offline_access`.
      `offline_access` asks for a refresh token. Dex issues one only when it's requested.
+     (Changed by [`../civil-os-access-tokens/spec.md`](../civil-os-access-tokens/spec.md):
+     the scope is `config.json`'s `scope`.)
    - `userStore: new WebStorageStateStore({ store: window.localStorage })`, so a session
      survives new tabs and browser restarts until its tokens expire;
    - `automaticSilentRenew: false`. The app renews with the refresh token itself (see
@@ -83,6 +85,9 @@ gateway on `127.0.0.1:8080` and Dex on `127.0.0.1:5556`.
 3. **One Connect interceptor** adds `Authorization: Bearer <id_token>` to every RPC.
    - The gateway checks `aud` against the allowed client IDs, so the token sent is
      the **ID token**.
+   - Changed by [`../civil-os-access-tokens/spec.md`](../civil-os-access-tokens/spec.md):
+     from Civil OS v0.9.0 the gateway checks the token's audience, so the app sends the
+     **access token**, and a session lasts as long as the access token (`expires_at`).
 4. **The map's `transformRequest`** adds the same header to requests that start
    with `{gatewayUrl}/tiles/`, and to no other URL. In particular, the token is never
    sent to the basemap's host.
