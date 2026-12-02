@@ -1,13 +1,7 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { Auth } from './auth.ts'
+import { afterEach, describe, expect, test } from 'vitest'
 import { parseUuid } from './router.tsx'
-import {
-  noCallsTransport,
-  recordCalls,
-  renderApp,
-  signedInAuth,
-} from './test/appRouter.tsx'
+import { noCallsTransport, recordCalls, renderApp } from './test/appRouter.tsx'
 import { fakeCivilOs, IDS } from './test/fixtures.ts'
 
 afterEach(cleanup)
@@ -81,27 +75,4 @@ test('hovering an improvement link preloads the improvement', async () => {
     expect(calls.filter((c) => c.method === 'getImprovementsById')).toHaveLength(1),
   )
   expect(screen.getByRole('heading', { name: /^Address:/ })).toBeDefined()
-})
-
-describe('sign-in guard', () => {
-  function authWith(token: string | null) {
-    const getAccessToken = vi.fn(() => Promise.resolve(token))
-    // The real signIn never settles; rejecting lets the router finish loading.
-    const signIn = vi.fn(() => Promise.reject(new Error('navigating away')))
-    const auth = { ...signedInAuth(), getAccessToken, signIn } as unknown as Auth
-    return { auth, getAccessToken, signIn }
-  }
-
-  test('with a valid access token, the app loads without signing in', async () => {
-    const { auth, getAccessToken, signIn } = authWith('access-token')
-    await renderApp('/parcels', undefined, auth)
-    expect(getAccessToken).toHaveBeenCalled()
-    expect(signIn).not.toHaveBeenCalled()
-  })
-
-  test('with no valid access token, signs in and returns to the same page', async () => {
-    const { auth, signIn } = authWith(null)
-    await renderApp('/parcels?x=1', undefined, auth)
-    expect(signIn).toHaveBeenCalledWith('/parcels?x=1')
-  })
 })

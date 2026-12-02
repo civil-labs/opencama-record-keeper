@@ -4,7 +4,7 @@ import { createAuthInterceptor } from './transport.ts'
 
 function fakeAuth(token: string | null) {
   return {
-    getAccessToken: vi.fn(() => Promise.resolve(token)),
+    getIdToken: vi.fn(() => Promise.resolve(token)),
     clearAndSignIn: vi.fn(() => new Promise<never>(() => {})),
   }
 }
@@ -24,7 +24,7 @@ async function settled(promise: Promise<unknown>) {
 }
 
 describe('auth interceptor', () => {
-  test('adds the access token as a bearer token', async () => {
+  test('adds the ID token as a bearer token', async () => {
     const auth = fakeAuth('id-token')
     const next = vi.fn(() => Promise.resolve(response))
     const req = request()

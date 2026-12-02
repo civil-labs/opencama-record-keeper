@@ -14,7 +14,7 @@ import { RecentPicks } from '../search/recentPicks.ts'
 
 export function signedInAuth(): Auth {
   return {
-    getAccessToken: vi.fn(() => Promise.resolve('access-token')),
+    getIdToken: vi.fn(() => Promise.resolve('id-token')),
     signIn: vi.fn(() => new Promise<never>(() => {})),
     clearAndSignIn: vi.fn(() => new Promise<never>(() => {})),
     signOut: vi.fn(() => new Promise<never>(() => {})),
@@ -48,9 +48,9 @@ export function recordCalls(calls: readonly string[]): string[] {
 export async function renderApp(
   path: string,
   transport: Transport = noCallsTransport().transport,
-  auth: Auth = signedInAuth(),
 ) {
   // The app's cache policy, without retries, so failures show at once.
+  const auth = signedInAuth()
   const queryClient = createQueryClient(auth)
   queryClient.setDefaultOptions({
     ...queryClient.getDefaultOptions(),
@@ -62,7 +62,6 @@ export async function renderApp(
       config: {
         gatewayUrl: 'http://gateway.test',
         clientId: 'record-keeper-test',
-        scope: 'openid profile email offline_access audience:server:client_id:civil-os',
         basemapStyleUrl: 'http://basemap.test/style.json',
       },
       instance: {

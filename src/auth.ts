@@ -1,16 +1,14 @@
 // Sign-in with OIDC authorization code + PKCE, in the browser (spec: Auth).
 //
-// The gateway authenticates requests with the access token, and checks that
-// its audience is Civil OS (docs/civil-os-access-tokens/spec.md). A session is
-// valid exactly as long as its access token is: the token response's
-// expires_in, kept by oidc-client-ts as `expires_at`. That works whether or not
-// the access token is a JWT. The ID token is only read for the navbar's name.
+// The gateway authenticates requests with the ID token, so a session is valid
+// exactly as long as its ID token is unexpired. Everything here is judged by
+// the ID token's own `exp` claim, not by the access token's expiry.
 //
 // Renewal (spec: Session renewal) uses the refresh token only, and only when
 // the IdP issued one. oidc-client-ts's automaticSilentRenew is off: without a
 // refresh token it falls back to an iframe renew against redirect_uri, which
-// the spec rules out. A refresh response with no access token leaves the old
-// expires_at, so it doesn't make the session valid again.
+// the spec rules out. A refresh response with no id_token keeps the old one,
+// so it doesn't make the session valid again; the ID token's exp decides.
 import {
   UserManager,
   WebStorageStateStore,
@@ -18,7 +16,7 @@ import {
   type UserManagerSettings,
 } from 'oidc-client-ts'
 
-/** Treat an access token this close to expiry as expired, to allow for clock skew. */
+/** Treat an ID token this close to expiry as expired, to allow for clock skew. */
 const EXPIRY_SKEW_SECONDS = 30
 
 /** Where sign-in returns to when there's no usable saved URL. */
@@ -28,14 +26,29 @@ interface SignInState {
   returnTo: string
 }
 
-/** True if the user has an access token that hasn't expired (allowing for skew). */
-export function hasValidSession(
+/** The `exp` claim of a JWT, in seconds, or null if it can't be read. */
+export function jwtExpiry(token: string): number | null {
+  const payload = token.split('.')[1]
+  if (payload === undefined) return null
+  try {
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const claims: unknown = JSON.parse(atob(base64))
+    if (typeof claims !== 'object' || claims === null) return null
+    const exp = (claims as Record<string, unknown>).exp
+    return typeof exp === 'number' ? exp : null
+  } catch {
+    return null
+  }
+}
+
+/** True if the user has an ID token that hasn't expired (allowing for skew). */
+export function hasValidIdToken(
   user: User | null | undefined,
   nowSeconds: number = Date.now() / 1000,
-): user is User & { access_token: string; expires_at: number } {
-  if (!user?.access_token) return false
-  const expiresAt = user.expires_at
-  return typeof expiresAt === 'number' && expiresAt - EXPIRY_SKEW_SECONDS > nowSeconds
+): user is User & { id_token: string } {
+  if (!user?.id_token) return false
+  const exp = jwtExpiry(user.id_token)
+  return exp !== null && exp - EXPIRY_SKEW_SECONDS > nowSeconds
 }
 
 /**
@@ -73,7 +86,6 @@ export function userDisplayName(user: User): string {
 export function userManagerSettings(
   authority: string,
   clientId: string,
-  scope: string,
   origin: string,
   storage: Storage,
 ): UserManagerSettings {
@@ -82,10 +94,8 @@ export function userManagerSettings(
     client_id: clientId,
     redirect_uri: `${origin}/callback`,
     response_type: 'code',
-    // From config.json. Its offline_access asks for a refresh token (Dex issues
-    // one only on request), and with Civil OS v0.9.0 it also names civil-os's
-    // audience.
-    scope,
+    // offline_access asks for a refresh token. Dex issues one only on request.
+    scope: 'openid profile email offline_access',
     // localStorage, so a session survives new tabs and browser restarts.
     userStore: new WebStorageStateStore({ store: storage }),
     // Renewal is done by Auth, with the refresh token only (see above).
@@ -129,17 +139,17 @@ export class Auth {
     const { events } = userManager
     events.addUserLoaded((user) => this.setUser(user))
     events.addUserUnloaded(() => this.setUser(null))
-    // Fires shortly before the access token expires, which ends the session.
+    // Fires shortly before the access token expires. Dex gives the access and
+    // ID tokens the same lifetime, so this is the time to renew both.
     events.addAccessTokenExpiring(() => void this.renew())
   }
 
-  static create(authority: string, clientId: string, scope: string): Auth {
+  static create(authority: string, clientId: string): Auth {
     return new Auth(
       new UserManager(
         userManagerSettings(
           authority,
           clientId,
-          scope,
           window.location.origin,
           window.localStorage,
         ),
@@ -194,26 +204,25 @@ export class Auth {
   }
 
   /**
-   * The access token to send to the gateway, or null if there's no valid
-   * session.
+   * The ID token to send to the gateway, or null if there's no valid session.
    *
    * It reads the stored user each time, so a token another tab stored is used.
-   * If the access token has expired and there's a refresh token, it renews once and
+   * If the ID token has expired and there's a refresh token, it renews once and
    * reads the stored user again: if this tab's renewal failed because another
    * tab had already rotated the refresh token, that tab's result is used.
    */
-  async getAccessToken(): Promise<string | null> {
+  async getIdToken(): Promise<string | null> {
     let user = await this.userManager.getUser()
-    if (hasValidSession(user)) return user.access_token
+    if (hasValidIdToken(user)) return user.id_token
     if (!user?.refresh_token) return null
     await this.renew()
     user = await this.userManager.getUser()
-    return hasValidSession(user) ? user.access_token : null
+    return hasValidIdToken(user) ? user.id_token : null
   }
 
   /**
    * Renews with the refresh token, if the stored user has one. Concurrent
-   * calls share one request. A failure is logged and left for getAccessToken to
+   * calls share one request. A failure is logged and left for getIdToken to
    * judge, after re-reading the stored user.
    */
   renew(): Promise<void> {

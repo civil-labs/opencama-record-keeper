@@ -4,20 +4,20 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import { currentPath, type Auth } from '../auth.ts'
 
 /**
- * Adds `Authorization: Bearer <access_token>` to every request. The gateway
- * checks that the token's audience is Civil OS, so it's the access token the
- * app asked for with config.json's scope, not the ID token.
+ * Adds `Authorization: Bearer <id_token>` to every request. The gateway checks
+ * the token's `aud` against its allowed client IDs, so it's the ID token, not
+ * the access token.
  *
  * With no valid token, or when the gateway answers Unauthenticated, it clears
  * the session and starts a sign-in that returns to the current page. Those
  * requests never settle: the page is navigating away.
  */
 export function createAuthInterceptor(
-  auth: Pick<Auth, 'getAccessToken' | 'clearAndSignIn'>,
+  auth: Pick<Auth, 'getIdToken' | 'clearAndSignIn'>,
   returnTo: () => string = currentPath,
 ): Interceptor {
   return (next) => async (request) => {
-    const token = await auth.getAccessToken()
+    const token = await auth.getIdToken()
     if (token === null) return auth.clearAndSignIn(returnTo())
     request.header.set('Authorization', `Bearer ${token}`)
     try {

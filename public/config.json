@@ -1,6 +1,5 @@
 {
   "gatewayUrl": "http://localhost:8080",
   "clientId": "record-keeper-dev",
-  "scope": "openid profile email offline_access audience:server:client_id:civil-os",
   "basemapStyleUrl": "https://tiles.openfreemap.org/styles/positron"
 }

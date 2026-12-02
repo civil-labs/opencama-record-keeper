@@ -27,11 +27,11 @@ describe('transformRequest', () => {
   })
 
   test('never sends the token to the basemap', async () => {
-    const getAccessToken = vi.fn(() => Promise.resolve('tok'))
-    const transform = createTransformRequest(GATEWAY, getAccessToken, vi.fn())
+    const getIdToken = vi.fn(() => Promise.resolve('tok'))
+    const transform = createTransformRequest(GATEWAY, getIdToken, vi.fn())
     const url = 'https://tiles.openfreemap.org/styles/positron'
     expect(await transform(url)).toEqual({ url })
-    expect(getAccessToken).not.toHaveBeenCalled()
+    expect(getIdToken).not.toHaveBeenCalled()
   })
 
   test('with no token, starts sign-in and sends no header', async () => {

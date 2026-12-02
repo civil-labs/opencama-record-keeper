@@ -201,5 +201,3 @@ v0.9.0.
 
 | Date | Step | Departure | Why |
 |---|---|---|---|
-| 2026-12-02 | 2 | `router.test.tsx` gains a "sign-in guard" block with two new tests: a valid access token loads without sign-in, and no token signs in and returns to the same URL. `renderApp` takes an optional `auth`. | The plan assumed a guard test already existed. None did. |
-| 2026-12-02 | 2 | The test total is 287, against the 276 baseline. `jwtExpiry`'s 6 tests and `hasValidIdToken`'s 4 went, and 21 came in (13 in step 1, 8 in step 2). | `jwtExpiry` was only used for the ID token's expiry (F2). |

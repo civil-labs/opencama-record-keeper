@@ -27,7 +27,6 @@ cat > "$work/config.json" <<'EOF'
 {
   "gatewayUrl": "https://gateway.example.test",
   "clientId": "image-test",
-  "scope": "openid profile email offline_access audience:server:client_id:image-test-api",
   "basemapStyleUrl": "https://basemap.example.test/style.json"
 }
 EOF
