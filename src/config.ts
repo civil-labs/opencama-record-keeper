@@ -6,6 +6,12 @@ export interface Config {
   gatewayUrl: string
   /** OIDC client ID. The gateway must allow it (CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS). */
   clientId: string
+  /**
+   * The full scope the app signs in with, whitespace collapsed. It includes
+   * openid; with Civil OS v0.9.0 it also asks for civil-os's audience, e.g.
+   * with Dex `audience:server:client_id:civil-os`.
+   */
+  scope: string
   /** MapLibre style JSON URL for the basemap. */
   basemapStyleUrl: string
 }
@@ -31,6 +37,23 @@ function requireUrl(raw: Record<string, unknown>, key: keyof Config): string {
   return value.replace(/\/+$/, '')
 }
 
+/** True if `scope` holds `name` as a whole space-separated word. */
+export function hasScope(scope: string, name: string): boolean {
+  return scope.split(' ').includes(name)
+}
+
+function requireScope(raw: Record<string, unknown>): string {
+  const value = raw.scope
+  if (typeof value !== 'string' || value.trim() === '') {
+    throw new ConfigError('config.json: "scope" must be a non-empty string')
+  }
+  const scope = value.trim().split(/\s+/).join(' ')
+  if (!hasScope(scope, 'openid')) {
+    throw new ConfigError('config.json: "scope" must include openid')
+  }
+  return scope
+}
+
 /** Validates the parsed contents of config.json. Throws ConfigError if malformed. */
 export function parseConfig(raw: unknown): Config {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
@@ -44,6 +67,7 @@ export function parseConfig(raw: unknown): Config {
   return {
     gatewayUrl: requireUrl(record, 'gatewayUrl'),
     clientId,
+    scope: requireScope(record),
     basemapStyleUrl: requireUrl(record, 'basemapStyleUrl'),
   }
 }
@@ -61,5 +85,11 @@ export async function loadConfig(): Promise<Config> {
   } catch {
     throw new ConfigError('config.json is not valid JSON')
   }
-  return parseConfig(raw)
+  const config = parseConfig(raw)
+  if (!hasScope(config.scope, 'offline_access')) {
+    console.warn(
+      'config.json: "scope" has no offline_access, so sessions end when the token expires',
+    )
+  }
+  return config
 }

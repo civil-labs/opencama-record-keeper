@@ -86,6 +86,7 @@ export function userDisplayName(user: User): string {
 export function userManagerSettings(
   authority: string,
   clientId: string,
+  scope: string,
   origin: string,
   storage: Storage,
 ): UserManagerSettings {
@@ -94,8 +95,10 @@ export function userManagerSettings(
     client_id: clientId,
     redirect_uri: `${origin}/callback`,
     response_type: 'code',
-    // offline_access asks for a refresh token. Dex issues one only on request.
-    scope: 'openid profile email offline_access',
+    // From config.json. Its offline_access asks for a refresh token (Dex issues
+    // one only on request), and with Civil OS v0.9.0 it also names civil-os's
+    // audience.
+    scope,
     // localStorage, so a session survives new tabs and browser restarts.
     userStore: new WebStorageStateStore({ store: storage }),
     // Renewal is done by Auth, with the refresh token only (see above).
@@ -144,12 +147,13 @@ export class Auth {
     events.addAccessTokenExpiring(() => void this.renew())
   }
 
-  static create(authority: string, clientId: string): Auth {
+  static create(authority: string, clientId: string, scope: string): Auth {
     return new Auth(
       new UserManager(
         userManagerSettings(
           authority,
           clientId,
+          scope,
           window.location.origin,
           window.localStorage,
         ),

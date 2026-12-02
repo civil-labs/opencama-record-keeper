@@ -62,6 +62,7 @@ export async function renderApp(
       config: {
         gatewayUrl: 'http://gateway.test',
         clientId: 'record-keeper-test',
+        scope: 'openid profile email offline_access audience:server:client_id:civil-os',
         basemapStyleUrl: 'http://basemap.test/style.json',
       },
       instance: {

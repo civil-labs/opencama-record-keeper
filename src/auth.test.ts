@@ -5,6 +5,7 @@ import {
   hasValidIdToken,
   jwtExpiry,
   safeReturnTo,
+  userManagerSettings,
 } from './auth.ts'
 
 function base64url(value: string): string {
@@ -64,5 +65,20 @@ describe('safeReturnTo', () => {
     ['non-string', { returnTo: 7 }],
   ])('falls back for %s', (_name, state) => {
     expect(safeReturnTo(state)).toBe(DEFAULT_RETURN_TO)
+  })
+})
+
+describe('userManagerSettings', () => {
+  test('asks for the scope from config.json', () => {
+    const scope = 'openid offline_access audience:server:client_id:civil-os'
+    const settings = userManagerSettings(
+      'https://idp.example.test',
+      'record-keeper-test',
+      scope,
+      'https://app.example.test',
+      localStorage,
+    )
+    expect(settings.scope).toBe(scope)
+    expect(settings.client_id).toBe('record-keeper-test')
   })
 })
