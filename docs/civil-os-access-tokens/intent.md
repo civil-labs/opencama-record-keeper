@@ -10,7 +10,7 @@
 ## Problem
 
 Civil OS v0.9.0 changes how its gateway authenticates requests
-([civil-os `docs/access-token-authentication/spec.md`](https://github.com/civil-labs/civil-os/blob/main/docs/access-token-authentication/spec.md)).
+([civil-os `docs/archive/access-token-authentication/spec.md`](https://github.com/civil-labs/civil-os/blob/main/docs/archive/access-token-authentication/spec.md)).
 It accepts OAuth 2.0 access tokens whose `aud` contains civil-os's audience
 (`CIVIL_OS_GATEWAY_AUDIENCE`). It no longer accepts a token just because its `aud`
 is an allowed app. `CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS` now checks the token's
