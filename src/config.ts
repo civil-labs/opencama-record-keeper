@@ -4,7 +4,11 @@
 export interface Config {
   /** Civil OS gateway base URL, with no trailing slash. */
   gatewayUrl: string
-  /** OIDC client ID. The gateway must allow it (CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS). */
+  /**
+   * OIDC client ID. The gateway must allow it (CIVIL_OS_GATEWAY_ALLOWED_CLIENT_IDS):
+   * from Civil OS v0.9.0 it's checked against the token's `azp`, and before
+   * that against its `aud`.
+   */
   clientId: string
   /**
    * The full scope the app signs in with, whitespace collapsed. It includes

@@ -8,22 +8,23 @@ const AUTHORITY = 'http://localhost:5556/dex'
 const CLIENT_ID = 'record-keeper-dev'
 const KEY = `oidc.user:${AUTHORITY}:${CLIENT_ID}`
 
-function base64url(value: string): string {
-  return btoa(value).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
+let tokenCount = 0
 
-function idToken(expiresInSeconds: number, sub = 'u1'): string {
-  const exp = Math.floor(Date.now() / 1000) + expiresInSeconds
-  return `${base64url('{"alg":"none"}')}.${base64url(JSON.stringify({ exp, sub }))}.sig`
+/** A distinct opaque access token, and the expires_at a token response gives it. */
+function session(expiresInSeconds: number): Pick<User, 'access_token' | 'expires_at'> {
+  tokenCount += 1
+  return {
+    access_token: `access-${String(tokenCount)}`,
+    expires_at: Math.floor(Date.now() / 1000) + expiresInSeconds,
+  }
 }
 
 function user(fields: Partial<User>): User {
   return { profile: { sub: 'u1' }, ...fields } as User
 }
 
-const valid = () => user({ id_token: idToken(3600), refresh_token: 'r1' })
-const expired = (refresh_token?: string) =>
-  user({ id_token: idToken(-60), refresh_token })
+const valid = () => user({ ...session(3600), refresh_token: 'r1' })
+const expired = (refresh_token?: string) => user({ ...session(-60), refresh_token })
 
 class FakeUserManager {
   stored: User | null
@@ -71,35 +72,39 @@ function setup(stored: User | null) {
   return { um, auth }
 }
 
-describe('getIdToken', () => {
-  test('returns a valid stored ID token without renewing', async () => {
+describe('getAccessToken', () => {
+  test('returns a valid stored access token without renewing', async () => {
     const stored = valid()
     const { um, auth } = setup(stored)
-    expect(await auth.getIdToken()).toBe(stored.id_token)
+    expect(await auth.getAccessToken()).toBe(stored.access_token)
     expect(um.signinSilent).not.toHaveBeenCalled()
   })
 
-  test('renews an expired ID token with the refresh token', async () => {
+  test('renews an expired access token with the refresh token', async () => {
     const { um, auth } = setup(expired('r1'))
     const renewed = valid()
     um.signinSilent.mockImplementation(() => {
       um.store(renewed)
       return Promise.resolve(renewed)
     })
-    expect(await auth.getIdToken()).toBe(renewed.id_token)
+    expect(await auth.getAccessToken()).toBe(renewed.access_token)
     expect(um.signinSilent).toHaveBeenCalledOnce()
   })
 
-  test('a refresh that returns no new id_token is a failed renewal', async () => {
-    // oidc-client-ts keeps the old id_token when the response has none.
+  test('a refresh that returns no new access token is a failed renewal', async () => {
+    // The stored user keeps the old access token and its past expires_at.
     const old = expired('r1')
     const { um, auth } = setup(old)
     um.signinSilent.mockImplementation(() => {
-      const kept = user({ id_token: old.id_token, refresh_token: 'r2' })
+      const kept = user({
+        access_token: old.access_token,
+        expires_at: old.expires_at,
+        refresh_token: 'r2',
+      })
       um.store(kept)
       return Promise.resolve(kept)
     })
-    expect(await auth.getIdToken()).toBeNull()
+    expect(await auth.getAccessToken()).toBeNull()
   })
 
   test('after a failed renewal, uses a user another tab stored', async () => {
@@ -111,18 +116,25 @@ describe('getIdToken', () => {
       return Promise.reject(new Error('invalid_grant'))
     })
     vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(await auth.getIdToken()).toBe(fromOtherTab.id_token)
+    expect(await auth.getAccessToken()).toBe(fromOtherTab.access_token)
   })
 
   test('without a refresh token, never renews', async () => {
     const { um, auth } = setup(expired())
-    expect(await auth.getIdToken()).toBeNull()
+    expect(await auth.getAccessToken()).toBeNull()
+    expect(um.signinSilent).not.toHaveBeenCalled()
+  })
+
+  test('an expired ID token alone does not end the session', async () => {
+    const stored = user({ ...session(3600), id_token: 'expired.id.token' })
+    const { um, auth } = setup(stored)
+    expect(await auth.getAccessToken()).toBe(stored.access_token)
     expect(um.signinSilent).not.toHaveBeenCalled()
   })
 
   test('no stored user', async () => {
     const { auth } = setup(null)
-    expect(await auth.getIdToken()).toBeNull()
+    expect(await auth.getAccessToken()).toBeNull()
   })
 
   test('concurrent calls share one renewal', async () => {
@@ -134,11 +146,11 @@ describe('getIdToken', () => {
       return renewed
     })
     const tokens = await Promise.all([
-      auth.getIdToken(),
-      auth.getIdToken(),
-      auth.getIdToken(),
+      auth.getAccessToken(),
+      auth.getAccessToken(),
+      auth.getAccessToken(),
     ])
-    expect(tokens).toEqual([renewed.id_token, renewed.id_token, renewed.id_token])
+    expect(tokens).toEqual([renewed.access_token, renewed.access_token, renewed.access_token])
     expect(um.signinSilent).toHaveBeenCalledOnce()
   })
 })

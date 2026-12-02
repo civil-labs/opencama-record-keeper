@@ -109,7 +109,7 @@ const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
   beforeLoad: async ({ context, location }) => {
-    const token = await context.auth.getIdToken()
+    const token = await context.auth.getAccessToken()
     if (token === null) await context.auth.signIn(location.href)
   },
   /**
