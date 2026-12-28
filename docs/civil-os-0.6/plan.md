@@ -61,7 +61,7 @@
 |---|---|---|---|
 | 1 | `docs/civil-os-0.6-plan` | `docs: plan for civil-os 0.6 and public API 0.5` | the spec (#23) |
 | 2 | `feat/civil-os-0.6` | `feat!: run against civil-os 0.6 and public API 0.5` | PR 1 |
-| 3 | gitops `feat/civil-os-v0.6.0` | `feat: run civil-os v0.6.0 and Record Keeper v0.2.0 in prod/fl-lee` | PR 2, then its release PR (v0.2.0) |
+| 3 | gitops `feat/civil-os-v0.6.0` | `feat: run civil-os v0.6.0 and Record Keeper v0.2.0 in prod` | PR 2, then its release PR (v0.2.0) |
 
 ## PR 1: the plan (`docs/civil-os-0.6-plan`)
 
@@ -152,9 +152,9 @@
 
 After PR 2 merges and release-please's PR cuts **v0.2.0**:
 
-- In `environments/prod/fl-lee/values.yaml`, set `civil_os.version: v0.6.0`
+- In `environments/prod/<jurisdiction>/values.yaml`, set `civil_os.version: v0.6.0`
   and `opencama_record_keeper.version: v0.2.0` in **one commit**.
-- After the sync, open `https://records-leepa.civillabs.app` and load an
+- After the sync, open `https://<records hostname>` and load an
   address page, a party page and the lookup page. Search for an address.
 - Nobody depends on prod yet, so the short window while the two apps sync
   separately is accepted (spec: Rollout).
