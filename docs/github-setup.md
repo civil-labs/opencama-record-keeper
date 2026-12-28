@@ -23,6 +23,11 @@ In **Settings → Rules → Rulesets**, a ruleset for `main`:
   `pull_request_target` until GitHub began blocking that trigger on public repositories
   by default (2026-12-02).
 
+- [ ] Require **`No customer-specific data`** too, once it has run. It fails if a
+  tracked file holds a term from `CUSTOMER_DENYLIST`, an organization-level Actions
+  secret shared with this repository. It prints only file names, never the terms.
+  Without the secret (on forks, for example), it passes with a warning.
+
 ## 2. release-please App and its credentials
 
 Tags created with the default `GITHUB_TOKEN` don't trigger other workflows. A GitHub

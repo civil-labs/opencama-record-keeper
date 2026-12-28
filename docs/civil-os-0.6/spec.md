@@ -117,8 +117,8 @@ v0.6.0 or later".
 The renames break every mix of old and new: a Record Keeper on 0.4.1 against a
 v0.6.0 gateway fails, and so does one on 0.5.0 against v0.5.1.
 
-- Prod `fl-lee` runs Record Keeper **`v0.1.1`** against civil-os **`v0.5.1`**
-  (gitops `environments/prod/fl-lee/values.yaml`, since gitops #8). Upgrading
+- Prod runs Record Keeper **`v0.1.1`** against civil-os **`v0.5.1`**
+  (gitops `environments/prod/<jurisdiction>/values.yaml`, since gitops #8). Upgrading
   either one alone breaks prod Record Keeper. The renamed and moved calls
   (neighborhoods, and the lists on the address and party pages) fail with
   `Unimplemented`. Transfer lists keep their service, but a 0.4.1 client
@@ -136,7 +136,7 @@ v0.6.0 gateway fails, and so does one on 0.5.0 against v0.5.1.
   negotiation or a maintenance note. A browser that
   loaded the old app before the sync keeps failing until it reloads.
 - Before that PR, run the smoke checklists against the v0.6.0 local stack
-  ([Smoke](#smoke)). After it syncs, open `https://records-leepa.civillabs.app`,
+  ([Smoke](#smoke)). After it syncs, open `https://<records hostname>`,
   then load an address page, a party page and the lookup page.
 - The PR that bumps the SDK has a `!` in its title (`feat!: …`). The repo
   squash-merges with a blank body, so the title is the only part of the
