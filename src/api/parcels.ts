@@ -16,16 +16,18 @@ export const parcelIdsByFeatureQuery = (transport: Transport, featureIds: bigint
 
 /**
  * One parcel with its improvement summary. `neighborhoodDefinitionId` picks
- * which definition its neighborhood is read under; unset, it has none.
+ * which definition its neighborhood is read under, and `valuationId` which
+ * valuation's values it has; unset, it has none.
  */
 export const parcelQuery = (
   transport: Transport,
   parcelId: string,
   neighborhoodDefinitionId?: string,
+  valuationId?: string,
 ) =>
   createQueryOptions(
     ParcelsService.method.getParcelsWithImprovementSummaryByParcelId,
-    { parcelIds: [parcelId], neighborhoodDefinitionId },
+    { parcelIds: [parcelId], neighborhoodDefinitionId, valuationId },
     { transport },
   )
 

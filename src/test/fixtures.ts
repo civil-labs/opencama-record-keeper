@@ -103,6 +103,22 @@ const VALUATIONS = [
   valuationOn(IDS.futureValuation, '2999-01-01T00:00Z'),
 ]
 
+/**
+ * Each valuation's values. The older one has no improvement values, and the
+ * future one recorded them as zero.
+ */
+const VALUES: Record<string, { land: string[]; improvements: string[] }> = {
+  [IDS.valuation]: {
+    land: ['110000.0000', '99000.0000'],
+    improvements: ['84000.0000', '75600.0000'],
+  },
+  [IDS.olderValuation]: { land: ['100000.0000', '90000.0000'], improvements: [] },
+  [IDS.futureValuation]: {
+    land: ['120000.0000', '108000.0000'],
+    improvements: ['0.0000', '0.0000'],
+  },
+}
+
 export interface FakeCalls {
   calls: { method: string; input: unknown }[]
 }
@@ -219,6 +235,7 @@ export function fakeCivilOs(
         record('getParcelsWithImprovementSummaryByParcelId', req)
         if (options.parcelDelayMs) await new Promise((r) => setTimeout(r, options.parcelDelayMs))
         const parcels: Record<string, object> = {}
+        const values = VALUES[req.valuationId ?? '']
         for (const id of req.parcelIds) {
           if (id === IDS.parcel) {
             parcels[id] = {
@@ -233,6 +250,8 @@ export function fakeCivilOs(
                 neighborhoodId:
                   req.neighborhoodDefinitionId === IDS.definitionA ? IDS.neighborhood : undefined,
                 landAreaSqFt: 4520.838,
+                marketLandValue: values?.land[0],
+                assessedLandValue: values?.land[1],
                 zoningIds: [IDS.zoning],
                 properties: '{"n": 2}',
               },
@@ -244,6 +263,8 @@ export function fakeCivilOs(
                 totalFullBathrooms: 2,
                 totalHalfBathrooms: 1,
                 totalBathrooms: 2.5,
+                totalMarketImprovementValue: values?.improvements[0],
+                totalAssessedImprovementValue: values?.improvements[1],
               },
             }
           } else if (id === IDS.parcelNoGeometry) {

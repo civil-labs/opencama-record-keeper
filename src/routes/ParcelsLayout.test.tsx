@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect } from 'react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { renderApp } from '../test/appRouter.tsx'
@@ -29,6 +29,18 @@ test('the map stays mounted while the selection changes', async () => {
   await pane().findByText('This parcel has no map geometry.')
   await act(() => router.navigate({ to: '/parcels' }))
   expect(pane().queryByRole('heading')).toBeNull()
+
+  // Nor does choosing another valuation, which keeps the selected parcel.
+  await act(() => router.navigate({ to: '/parcels/$parcelId', params: { parcelId: IDS.parcel } }))
+  fireEvent.change(pane().getByRole('combobox', { name: 'Valuation' }), {
+    target: { value: IDS.olderValuation },
+  })
+  await waitFor(() =>
+    expect(router.state.location.href).toBe(
+      `/parcels/${IDS.parcel}?valuationId=${IDS.olderValuation}`,
+    ),
+  )
+  await pane().findByText('$100,000.00')
 
   expect(mounts.count).toBe(1)
 })

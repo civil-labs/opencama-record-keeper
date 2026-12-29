@@ -33,6 +33,7 @@ import { transferQuery } from './api/transfers.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
 import { currentDefinitionId, type DefinitionChoice } from './neighborhoodDefinition.ts'
+import { currentValuationId } from './valuation.ts'
 import { Navbar } from './components/Navbar.tsx'
 import { RouteError } from './components/RouteError.tsx'
 import { AddressPage } from './routes/AddressPage.tsx'
@@ -180,16 +181,30 @@ export function parseUuid(value: string): string {
 }
 
 /**
- * The parcel under the selected neighborhood definition. Loaders run in
- * parallel, so this waits for the app route's definitions request (shared,
- * never thrown) before choosing; otherwise the parcel would be read with no
- * definition, then again once they arrive.
+ * The valuation that a location's search selects. Loaders run in parallel, so
+ * this waits for the app route's request for the list (shared, never thrown);
+ * otherwise the record would be read with no values, then again once it
+ * arrives.
  */
-async function readParcel(context: RouterContext, parcelId: string) {
+async function readValuationId({ queryClient, transport }: RouterContext, search: object) {
+  await queryClient.prefetchQuery(valuationsQuery(transport))
+  const { valuationId } = validateAppSearch({ ...search })
+  return currentValuationId(queryClient, transport, valuationId)
+}
+
+/**
+ * The parcel under the selected neighborhood definition and valuation, after
+ * waiting for both lists. The loader doesn't rerun when only the valuation
+ * changes: the pane reads the new values itself, and keeps the rest on screen.
+ */
+async function readParcel(context: RouterContext, parcelId: string, search: object) {
   const { queryClient, transport, definitionChoice } = context
-  await queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport))
+  const [valuationId] = await Promise.all([
+    readValuationId(context, search),
+    queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+  ])
   const definitionId = currentDefinitionId(queryClient, transport, definitionChoice)
-  return queryClient.ensureQueryData(parcelQuery(transport, parcelId, definitionId))
+  return queryClient.ensureQueryData(parcelQuery(transport, parcelId, definitionId, valuationId))
 }
 
 /**
@@ -219,17 +234,17 @@ const parcelRoute = createRoute({
     stringify: ({ parcelId }) => ({ parcelId }),
   },
   /**
-   * Prefetches the parcel under the selected neighborhood definition, and the
-   * lookups its labels use, and starts its extent for the map, in parallel.
+   * Prefetches the parcel under the selected neighborhood definition and
+   * valuation, and the lookups its labels use, and starts its extent for the map, in parallel.
    * Transfers load on their own. The improvement conditions lookup is only
    * started: a failure there shows the condition's ID, not an error.
    */
-  loader: async ({ context, params: { parcelId } }) => {
+  loader: async ({ context, params: { parcelId }, location }) => {
     const { queryClient, transport } = context
     void queryClient.prefetchQuery(parcelExtentQuery(transport, parcelId))
     void queryClient.prefetchQuery(improvementConditionsQuery(transport))
     const [parcel] = await Promise.all([
-      readParcel(context, parcelId),
+      readParcel(context, parcelId, location.search),
       queryClient.ensureQueryData(landUsesQuery(transport)),
       queryClient.ensureQueryData(zoningQuery(transport)),
       queryClient.ensureQueryData(neighborhoodsQuery(transport)),

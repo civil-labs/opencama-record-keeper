@@ -32,7 +32,7 @@ describe('neighborhood definition selector', () => {
     const { transport } = fakeCivilOs({ definitions: 'fail' })
     await renderApp('/parcels', transport)
     expect((await pane().findByRole('alert')).textContent).toBe('Unavailable: reader down')
-    expect(pane().queryByRole('combobox')).toBeNull()
+    expect(pane().queryByRole('combobox', { name: 'Neighborhood definition' })).toBeNull()
   })
 
   test('says so when there are none', async () => {
