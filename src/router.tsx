@@ -9,6 +9,7 @@ import {
   notFound,
   Outlet,
   redirect,
+  retainSearchParams,
   useMatches,
   useRouteContext,
   type RouterHistory,
@@ -23,6 +24,7 @@ import {
   landUsesQuery,
   neighborhoodDefinitionsQuery,
   neighborhoodsQuery,
+  valuationsQuery,
   zoningQuery,
 } from './api/lookups.ts'
 import { parcelExtentQuery, parcelQuery } from './api/parcels.ts'
@@ -104,22 +106,44 @@ const callbackRoute = createRoute({
   errorComponent: CallbackError,
 })
 
+export interface AppSearch {
+  /** The valuation whose values are shown. Unset, the latest one applies. */
+  valuationId?: string
+}
+
+/**
+ * The query parameters every signed-in page accepts. The router parses each
+ * value as JSON, so `?valuationId=1` arrives as a number; as text, a malformed
+ * ID still reaches the page, which says it wasn't found.
+ */
+function validateAppSearch(search: Record<string, unknown>): AppSearch {
+  const { valuationId } = search
+  if (valuationId === undefined) return {}
+  return { valuationId: typeof valuationId === 'string' ? valuationId : JSON.stringify(valuationId) }
+}
+
 /** Everything signed in. Its beforeLoad sends anyone without a session to sign-in. */
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
+  validateSearch: validateAppSearch,
+  // Every link and navigation keeps the valuation, unless it sets or removes it.
+  search: { middlewares: [retainSearchParams(['valuationId'])] },
   beforeLoad: async ({ context, location }) => {
     const token = await context.auth.getAccessToken()
     if (token === null) await context.auth.signIn(location.href)
   },
   /**
-   * The neighborhood definitions, once per app load (cached for good), for
-   * the parcels page's selector and the parcel reads. It needs a token, so it
-   * runs after the auth check. A failure doesn't stop the app: the selector
-   * shows the error, and parcels are read with no definition.
+   * The neighborhood definitions and the valuations, once per app load (cached
+   * for good), for their selectors and the reads under them. It needs a token,
+   * so it runs after the auth check. A failure doesn't stop the app: the
+   * selector shows the error, and records are read without a selection.
    */
   loader: ({ context: { queryClient, transport } }) =>
-    queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+    Promise.all([
+      queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+      queryClient.prefetchQuery(valuationsQuery(transport)),
+    ]),
   component: function AppLayout() {
     const { auth, recentPicks } = useRouteContext({ from: '/app' })
     const fullBleed = useMatches({

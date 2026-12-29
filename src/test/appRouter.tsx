@@ -40,9 +40,9 @@ export function noCallsTransport(): { transport: Transport; calls: string[] } {
   return { transport, calls }
 }
 
-/** Calls other than the definitions every signed-in page loads on app load. */
+/** Calls other than the two lists every signed-in page loads on app load. */
 export function recordCalls(calls: readonly string[]): string[] {
-  return calls.filter((call) => !call.endsWith('/GetNeighborhoodDefinitions'))
+  return calls.filter((call) => !/\/(GetNeighborhoodDefinitions|GetValuations)$/.test(call))
 }
 
 export async function renderApp(

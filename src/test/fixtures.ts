@@ -8,6 +8,7 @@ import {
   NeighborhoodsService,
   ParcelsService,
   RealPropertyTransfersService,
+  ValuationsService,
   ZoningService,
 } from '@civil-labs/civil-os-api'
 import {
@@ -24,6 +25,12 @@ export const IDS = {
   neighborhood: '71000000-0000-4000-8000-000000000001',
   definitionA: '70000000-0000-4000-8000-000000000001',
   definitionB: '70000000-0000-4000-8000-000000000002',
+  /** 2025-01-01: the latest, so the default. */
+  valuation: '60000000-0000-4000-8000-000000000001',
+  /** 2023-01-01 */
+  olderValuation: '60000000-0000-4000-8000-000000000002',
+  /** 2999-01-01 */
+  futureValuation: '60000000-0000-4000-8000-000000000003',
   address: '20000000-0000-4000-8000-000000000002',
   partyA: '30000000-0000-4000-8000-000000000002',
   partyB: '30000000-0000-4000-8000-000000000003',
@@ -85,6 +92,17 @@ export const SEARCH_HITS = [
   },
 ]
 
+const valuationOn = (id: string, date: string) => ({
+  id,
+  valuationTimestamp: { seconds: BigInt(Date.parse(date) / 1000), nanos: 0 },
+})
+
+const VALUATIONS = [
+  valuationOn(IDS.valuation, '2025-01-01T00:00Z'),
+  valuationOn(IDS.olderValuation, '2023-01-01T00:00Z'),
+  valuationOn(IDS.futureValuation, '2999-01-01T00:00Z'),
+]
+
 export interface FakeCalls {
   calls: { method: string; input: unknown }[]
 }
@@ -96,6 +114,8 @@ export function fakeCivilOs(
     parcelDelayMs?: number
     /** The definitions call fails, or returns none. */
     definitions?: 'fail' | 'none'
+    /** The valuations call fails, or returns none, or only the future one. */
+    valuations?: 'fail' | 'none' | 'future'
     /** The address page's parties section fails. */
     failPartiesByAddress?: boolean
     /** Delay searches, in milliseconds, or by query text. */
@@ -152,6 +172,18 @@ export function fakeCivilOs(
           }
         }
         return { neighborhoodDefinitions }
+      },
+    })
+    router.service(ValuationsService, {
+      getValuations: () => {
+        record('getValuations', {})
+        if (options.valuations === 'fail') throw new ConnectError('no valuations read', Code.Unavailable)
+        const served = VALUATIONS.filter(({ id }) =>
+          options.valuations === 'none'
+            ? false
+            : options.valuations !== 'future' || id === IDS.futureValuation,
+        )
+        return { valuations: Object.fromEntries(served.map((v) => [v.id, v])) }
       },
     })
     router.service(ParcelsService, {
