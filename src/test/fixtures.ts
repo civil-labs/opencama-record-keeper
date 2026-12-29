@@ -136,7 +136,7 @@ export function fakeCivilOs(
           [IDS.neighborhood]: {
             id: IDS.neighborhood,
             name: 'North Fixture',
-            neighborhoodDefinitionIds: [IDS.definitionA],
+            neighborhoodDefinitionId: IDS.definitionA,
           },
         },
       }),
