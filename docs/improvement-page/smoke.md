@@ -8,7 +8,7 @@ the header of `database/fixtures/synthetic.sql`).
 
 ## Setup
 
-1. **Start civil-os v0.11.0 or later on the synthetic data.**
+1. **Start civil-os v0.11.1 or later on the synthetic data.**
    - On a machine whose default compose stack holds only the synthetic
      fixtures, `mise run up` in civil-os is enough.
    - If the default stack's database holds anything worth keeping, don't
@@ -57,7 +57,9 @@ Short IDs below are the last digits of the fixture UUIDs:
 - [ ] Parcels lists parcel 2 with "Primary on parcel: Yes".
 - [ ] Owners lists "Fixture Owner 2" and "Fixture Owner 3", each at `0.5000`,
       and each opens its party page.
-- [ ] No market or assessed value is shown.
+- [ ] "Market value" reads `$84,000.00` and "Assessed value" `$75,600.00`, under
+      "Latest (2025-01-01)". The
+      [valuation checklist](../valuation-selector/smoke.md) covers the rest.
 
 ## 3. Improvement 16, from parcel 3's pane
 

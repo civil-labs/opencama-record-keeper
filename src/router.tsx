@@ -235,7 +235,8 @@ const parcelRoute = createRoute({
   },
   /**
    * Prefetches the parcel under the selected neighborhood definition and
-   * valuation, and the lookups its labels use, and starts its extent for the map, in parallel.
+   * valuation, and the lookups its labels use, and starts its extent for the
+   * map, in parallel.
    * Transfers load on their own. The improvement conditions lookup is only
    * started: a failure there shows the condition's ID, not an error.
    */

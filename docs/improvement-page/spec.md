@@ -25,7 +25,7 @@ at once: on the parcel pane, the address page and the transfer page.
 | Question | Decision |
 |---|---|
 | Where an improvement is shown | **On its own page, `/improvements/$improvementId`,** like the party, address and transfer pages. It isn't a pane on the parcels map: an improvement can sit on several parcels, and the API says not to assume one. |
-| Values | **Not shown.** `market_value` and `assessed_value` need a `valuation_id`, and the app never sends one. Choosing a valuation is an app-wide feature that would also affect the parcel pane's value fields, so it gets its own spec. |
+| Values | **Shown for the selected valuation** (changed by [`../valuation-selector/spec.md`](../valuation-selector/spec.md)). This spec first left them out, because the app couldn't choose a valuation. |
 | Party page | **Gains an Improvements section,** from `GetImprovementsByPartyId`, between Parcels and Transfers. It's the only way to reach the improvements a party owns separately from the land. |
 | Type, condition and quality | **Shown by name, not linked.** The three whole-table lookups are cached for the session, as land uses and zoning are. A name falls back to the ID while its lookup is loading, or if the lookup fails. None of the three has a page, so they stay plain text. |
 | Owners | **Shown by name.** One batched `PartiesService.GetPartiesById` call for the improvement's owners. Each link shows the party's name, falling back to the ID. |
@@ -73,8 +73,8 @@ at once: on the parcel pane, the address page and the transfer page.
 ## Improvement page (`/improvements/:improvementId`)
 
 **Data:** `ImprovementsService/GetImprovementsById` with
-`improvementIds: [improvementId]`, prefetched by the route's loader. There's no
-`valuationId` and no `legalAsOf`.
+`improvementIds: [improvementId]`, prefetched by the route's loader. Its
+`valuationId` is the selected valuation, and there's no `legalAsOf`.
 
 **Heading:** "Improvement: {label}", where the label is:
 - "{type name} at {formatted address}" when both are known;
@@ -101,6 +101,8 @@ The type name counts as known only once the types lookup has it.
 | Units | text | `units` |
 | Year built | text | `yearBuilt` |
 | Effective year built | text | `effectiveYearBuilt` |
+| Market value | money | `marketValue` |
+| Assessed value | money | `assessedValue` |
 | Properties | json | `properties` |
 
 - **Unset is not zero.** Every count on `Improvement` is `optional`, and an
@@ -287,7 +289,6 @@ are the last digits of the civil-os fixture UUIDs.
   `GetTransfersByParcelId`, `ByFeatureId` and `ByPartyId`, but nothing by
   improvement. Transfers that convey an improvement are still reachable
   through its parcels and owners. Adding the lookup is a civil-os intent.
-- **No values,** until the app can choose a valuation.
 - **Current record only.** The improvement's history (civil-os answers
   `legal_as_of`) isn't shown.
 - **Condition and quality names are as of now,** as civil-os's lookups are.
@@ -295,7 +296,6 @@ are the last digits of the civil-os fixture UUIDs.
 
 ## Out of scope for this spec
 
-- Choosing a valuation, app-wide.
 - Pages for improvement types, conditions and qualities.
 - Improvement geometry or footprints on the map. civil-os's improvement read
   API has none, and whether footprints are public is for civil-os
