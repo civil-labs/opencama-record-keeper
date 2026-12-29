@@ -1,5 +1,5 @@
 import type { Improvement } from '@civil-labs/civil-os-api'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest'
 import { renderApp } from '../test/appRouter.tsx'
 import { fakeCivilOs, IDS } from '../test/fixtures.ts'
@@ -57,6 +57,8 @@ describe('improvement page', () => {
       'Units',
       'Year built',
       'Effective year built',
+      'Market value',
+      'Assessed value',
       'Properties',
     ])
     await waitFor(() => expect(valueOf('Type').textContent).toBe('Single family dwelling'))
@@ -73,12 +75,14 @@ describe('improvement page', () => {
     expect(valueOf('Year built').textContent).toBe('1982')
     expect(valueOf('Properties').querySelector('pre')?.textContent).toBe('{\n  "stories": 2\n}')
 
-    // No values, and no legal time: the current record only.
-    const read = calls.find((c) => c.method === 'getImprovementsById')
-    expect(read?.input).toMatchObject({ improvementIds: [IDS.improvement] })
-    expect(read?.input).not.toHaveProperty('valuationId')
-    expect(read?.input).not.toHaveProperty('legalAsOf')
-    expect(screen.queryByText(/value/i, { selector: 'dt' })).toBeNull()
+    // One read, under the latest valuation. No legal time: the current record.
+    const reads = calls.filter((c) => c.method === 'getImprovementsById')
+    expect(reads).toHaveLength(1)
+    expect(reads[0]?.input).toMatchObject({
+      improvementIds: [IDS.improvement],
+      valuationId: IDS.valuation,
+    })
+    expect(reads[0]?.input).not.toHaveProperty('legalAsOf')
   })
 
   test('parcels, in the order returned, each with its primary flag', async () => {
@@ -152,6 +156,8 @@ describe('improvement page', () => {
       'Quality',
       'Address',
       'Area (sq ft)',
+      'Market value',
+      'Assessed value',
       'Properties',
     ]) {
       expect(valueOf(label).textContent, label).toBe('—')
@@ -179,5 +185,71 @@ describe('improvement page', () => {
     const { transport } = fakeCivilOs()
     await renderApp(`/improvements/${IDS.missing}`, transport)
     expect(await screen.findByText('No improvement with this ID.')).toBeDefined()
+  })
+})
+
+describe('the values', () => {
+  const NOTE = 'Values are from the selected valuation. Everything else on this page is current.'
+  const shown = () => ['Market value', 'Assessed value'].map((label) => valueOf(label).textContent)
+  const select = () => screen.getByRole<HTMLSelectElement>('combobox', { name: 'Valuation' })
+  const reads = (calls: { method: string; input: unknown }[]) =>
+    calls
+      .filter((c) => c.method === 'getImprovementsById')
+      .map((c) => (c.input as { valuationId?: string }).valuationId)
+  const load = async (search: string, options: Parameters<typeof fakeCivilOs>[0] = {}) => {
+    const { transport, calls } = fakeCivilOs(options)
+    await renderApp(`/improvements/${IDS.improvement}${search}`, transport)
+    await screen.findByRole('heading', { name: /^Improvement:/ })
+    return calls
+  }
+
+  test('the latest by default, with the note', async () => {
+    await load('')
+    expect(shown()).toEqual(['$84,000.00', '$75,600.00'])
+    expect(screen.getByText(NOTE)).toBeDefined()
+  })
+
+  test('the one in the URL, in one read; zero shows as $0.00', async () => {
+    const calls = await load(`?valuationId=${IDS.futureValuation}`)
+    expect(shown()).toEqual(['$0.00', '$0.00'])
+    expect(reads(calls)).toEqual([IDS.futureValuation])
+  })
+
+  test('choosing another: only the values load, and switching back is immediate', async () => {
+    const calls = await load('', { slowImprovementValuation: IDS.olderValuation })
+    fireEvent.change(select(), { target: { value: IDS.olderValuation } })
+    await waitFor(() => expect(select().value).toBe(IDS.olderValuation))
+    expect(shown()).toEqual(['Loading…', 'Loading…'])
+    expect(valueOf('Year built').textContent).toBe('1982')
+    await waitFor(() => expect(shown()).toEqual(['—', '—']))
+    fireEvent.change(select(), { target: { value: 'latest' } })
+    await waitFor(() => expect(shown()).toEqual(['$84,000.00', '$75,600.00']))
+    expect(reads(calls)).toEqual([IDS.valuation, IDS.olderValuation])
+  })
+
+  test('a failed read shows its error, and another valuation can be chosen', async () => {
+    await load('', { failImprovementValuation: IDS.olderValuation })
+    fireEvent.change(select(), { target: { value: IDS.olderValuation } })
+    expect((await screen.findByRole('alert')).textContent).toBe('Unavailable: reader down')
+    expect(screen.queryByText('$84,000.00')).toBeNull()
+    fireEvent.change(select(), { target: { value: 'latest' } })
+    expect(await screen.findByText('$84,000.00')).toBeDefined()
+  })
+
+  test('an unknown valuation: the message, no values, and the ID is never sent', async () => {
+    const calls = await load(`?valuationId=${IDS.missing}`)
+    expect(
+      screen.getByText("This link's valuation wasn't found. Choose another to see values."),
+    ).toBeDefined()
+    expect(shown()).toEqual(['—', '—'])
+    expect(screen.queryByText(NOTE)).toBeNull()
+    expect(reads(calls)).toEqual([undefined])
+  })
+
+  test('a failed list shows its error, and the improvement still loads', async () => {
+    const calls = await load('', { valuations: 'fail' })
+    expect((await screen.findByRole('alert')).textContent).toBe('Unavailable: no valuations read')
+    expect(shown()).toEqual(['—', '—'])
+    expect(reads(calls)).toEqual([undefined])
   })
 })

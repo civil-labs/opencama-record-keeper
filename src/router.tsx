@@ -310,13 +310,18 @@ const improvementRoute = createRoute({
   },
   /**
    * Starts the three lookups the labels use, without waiting on them or
-   * failing on them, then waits for the improvement itself.
+   * failing on them, then waits for the improvement itself, under the selected
+   * valuation. As with a parcel, the page reads another valuation's values.
    */
-  loader: async ({ context: { queryClient, transport }, params: { improvementId } }) => {
+  loader: async ({ context, params: { improvementId }, location }) => {
+    const { queryClient, transport } = context
     void queryClient.prefetchQuery(improvementTypesQuery(transport))
     void queryClient.prefetchQuery(improvementConditionsQuery(transport))
     void queryClient.prefetchQuery(improvementQualitiesQuery(transport))
-    const data = await queryClient.ensureQueryData(improvementQuery(transport, improvementId))
+    const valuationId = await readValuationId(context, location.search)
+    const data = await queryClient.ensureQueryData(
+      improvementQuery(transport, improvementId, valuationId),
+    )
     if (!(improvementId in data.improvements)) throw notFound()
   },
   component: ImprovementPage,

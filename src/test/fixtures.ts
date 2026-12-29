@@ -128,6 +128,9 @@ export function fakeCivilOs(
     transfers?: number
     /** Delay parcel reads, in milliseconds, to observe loading states. */
     parcelDelayMs?: number
+    /** Improvement reads under this valuation take 50 ms, or fail. */
+    slowImprovementValuation?: string
+    failImprovementValuation?: string
     /** The definitions call fails, or returns none. */
     definitions?: 'fail' | 'none'
     /** The valuations call fails, or returns none, or only the future one. */
@@ -393,8 +396,16 @@ export function fakeCivilOs(
       },
     })
     router.service(ImprovementsService, {
-      getImprovementsById: (req) => {
+      getImprovementsById: async (req) => {
         record('getImprovementsById', req)
+        const { valuationId = '' } = req
+        if (valuationId && valuationId === options.failImprovementValuation) {
+          throw new ConnectError('reader down', Code.Unavailable)
+        }
+        if (valuationId && valuationId === options.slowImprovementValuation) {
+          await new Promise((r) => setTimeout(r, 50))
+        }
+        const values = VALUES[valuationId]?.improvements
         const improvements: Record<string, object> = {}
         if (req.improvementIds.includes(IDS.improvement)) {
           improvements[IDS.improvement] = {
@@ -411,6 +422,8 @@ export function fakeCivilOs(
             units: 1,
             yearBuilt: 1982,
             effectiveYearBuilt: 1992,
+            marketValue: values?.[0],
+            assessedValue: values?.[1],
             properties: '{"stories": 2}',
             parcels: [{ parcelId: IDS.parcel, featureId: 1002n, isPrimary: true }],
             parties: [
