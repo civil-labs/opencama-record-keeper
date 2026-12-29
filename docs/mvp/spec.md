@@ -609,7 +609,7 @@ valuation selectors.
 - The lookups for land use, zoning and neighborhood names.
 
 **Fields:** every `ParcelDetails` field, then every `ParcelImprovementsSummary` field.
-Their four value fields are in a Values table between the two lists, with totals
+Their four value fields are in a Values table above both lists, with totals
 ([`../valuation-selector/spec.md`](../valuation-selector/spec.md)).
 
 **Links:**

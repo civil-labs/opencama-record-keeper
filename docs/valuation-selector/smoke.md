@@ -35,6 +35,7 @@ Assessed values are 90% of these market values. Choose each date in the selector
 | 18, built on in 2024 | 2025-01-01 | $190,000.00 | — | — |
 | 18 | 2023-01-01 | $180,000.00 | $0.00 | $180,000.00 |
 
+- [ ] The Values table is directly under the selector, above the parcel's heading.
 - [ ] The values match, with the note about the buildings under the table.
 - [ ] While another valuation loads, the values read "Loading…" and the other
       fields keep their contents. No old value shows under the new date.

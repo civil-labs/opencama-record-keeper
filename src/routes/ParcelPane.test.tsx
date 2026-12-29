@@ -149,6 +149,11 @@ describe('the values', () => {
     await pane().findByRole('heading', { name: 'Values' })
     expect(cells()).toEqual(LATEST_VALUES)
     expect(pane().getByText(NOTE)).toBeDefined()
+    // Right under the selector, before the rest of the parcel.
+    expect(pane().getAllByRole('heading').slice(0, 2).map((h) => h.textContent)).toEqual([
+      'Values',
+      'Parcel: 2 Fixture Way, Testville ZZ000',
+    ])
     expect(parcelReads(calls)).toEqual([IDS.valuation])
     // They're no longer among the other fields.
     expect(pane().queryByText(/value/i, { selector: 'dt' })).toBeNull()

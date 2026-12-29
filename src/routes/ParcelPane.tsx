@@ -166,15 +166,7 @@ export function ParcelPane() {
 
   return (
     <>
-      <h1>Parcel: {details.formattedAddress || details.parcelId}</h1>
-      {details.featureId === undefined && <p>This parcel has no map geometry.</p>}
-      <Fields
-        fields={parcelFields(details, {
-          landUses: labels(landUses.data?.landUses),
-          zoning: labels(zoning.data?.zoning),
-          neighborhoods: labels(neighborhoods.data?.neighborhoods),
-        }, loading('definitionId', definitionId))}
-      />
+      {/* First, so it's next to the valuation selector above this pane. */}
       <section>
         <h2>Values</h2>
         <ValuesTable
@@ -189,6 +181,15 @@ export function ParcelPane() {
           </p>
         )}
       </section>
+      <h1>Parcel: {details.formattedAddress || details.parcelId}</h1>
+      {details.featureId === undefined && <p>This parcel has no map geometry.</p>}
+      <Fields
+        fields={parcelFields(details, {
+          landUses: labels(landUses.data?.landUses),
+          zoning: labels(zoning.data?.zoning),
+          neighborhoods: labels(neighborhoods.data?.neighborhoods),
+        }, loading('definitionId', definitionId))}
+      />
       <section>
         <h2>Improvements</h2>
         <Fields

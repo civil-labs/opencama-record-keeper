@@ -179,6 +179,9 @@ Built as planned, with these details:
 
 - **The selector's own tests are in step 3's commit,** since no page shows it
   before then.
+- **The Values table is directly under the selector,** above the parcel's heading.
+  The owner asked for this on 2026-12-29, after the smoke run below. The spec is
+  updated.
 - **The Values table is its own component,** `src/components/ValuesTable.tsx`.
 - **A failed list is tried again** when a page that uses it opens, as the
   neighborhood definitions are. Its error shows once that attempt fails.
