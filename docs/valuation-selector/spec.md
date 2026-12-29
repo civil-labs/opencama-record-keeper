@@ -20,7 +20,7 @@ page.
 |---|---|
 | What the selection changes | **Values only.** The owner, address, land use and buildings shown stay current. |
 | Where the selector is | **At the top of the parcel pane and of the improvement page.** Both use one selection. |
-| Its label and options | **"Valuation"**, with each valuation's date, newest first. The API has no name or period for a valuation. |
+| Its label and options | **"Valuation"**, with **"Latest"** first, then each valuation's date, newest first. The API has no name or period for a valuation. |
 | Default | **The latest valuation dated now or earlier.** Future ones can still be chosen. |
 | Where the choice is kept | **In the URL, as `?valuationId=…`**, and nowhere else. It isn't remembered in the browser, so nobody comes back later to old values without noticing. |
 | Money | **US dollars, always with cents:** `$125,000.00`. The API doesn't provide a currency. |
@@ -37,9 +37,9 @@ page.
   with no values ignore it.
 - **Without it,** the default applies, and the app doesn't add it. So a link
   without it can show a newer valuation later.
-- **Choosing another option adds it,** which pins the link to that valuation.
-  A browser's select reports nothing when the selected option is picked again,
-  so pinning the default means choosing another valuation and then coming back.
+- **Choosing a dated option adds it,** which pins the link to that valuation,
+  even when it's the one "Latest" stands for.
+- **Choosing "Latest" removes it,** so the default applies again.
 - **Choosing adds a history entry,** so Back returns to the previous
   selection.
 - **Signing in** keeps it, as part of the return URL.
@@ -52,13 +52,17 @@ start, beside the neighborhood definitions, and keeps it for the session.
 | Situation | Selected | Selector shows |
 |---|---|---|
 | The URL names a valuation in the list | That one | Its date |
-| No `valuationId` | The latest with `valuation_timestamp` at or before now | Its date |
+| No `valuationId` | The latest with `valuation_timestamp` at or before now | "Latest", with its date |
 | No `valuationId`, and every valuation is in the future | None | "Choose a valuation" |
 | The URL names anything else, malformed or unknown | None | "Choose a valuation", and "This link's valuation wasn't found. Choose another to see values." |
 | There are no valuations | None | "No valuations", in place of the selector |
 | The list is loading | None yet | A disabled "Loading…" |
 | The list failed to load | None | The error |
 
+- **"Latest" names its valuation,** as in "Latest (2025-01-01)", so the date
+  behind the values is always visible. That valuation is also in the list under
+  its own date. With no valuation dated now or earlier, there's no "Latest"
+  option.
 - **No fallback for an unknown valuation.** Showing the latest values under a
   link that asked for others would be misleading.
 - **With none selected,** records are read without a `valuationId`, and values
@@ -171,7 +175,8 @@ valuations and a future one, and returns different values for each.
   show its values, totals and notes.
 - A total is `—` when either part is unset, and is right when improvements are
   zero.
-- Choosing an option updates the URL. Back restores the previous one.
+- Choosing a dated option adds it to the URL, including the one "Latest" stands
+  for. Choosing "Latest" removes it. Back restores the previous one.
 - The parameter survives a record link, a map click, a search pick, the navbar
   link, the redirect from `/`, and signing in.
 - Malformed and unknown IDs show the message, and aren't sent to Civil OS.

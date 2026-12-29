@@ -7,12 +7,14 @@
 | **Date** | 2026-12-29 |
 | **Status** | Draft. Accepted when merged. |
 
-## Decisions to approve with this plan
+## Decisions made with this plan
 
-| Question | Proposed | Alternative |
-|---|---|---|
-| **Pinning the default valuation.** The spec said that choosing the option already selected adds it to the URL. A browser's `<select>` sends no event for that. | **Drop the rule.** To pin the latest valuation, choose another and come back. This PR corrects the spec. | A separate "Latest (2025-01-01)" option above the dated ones. Every dated option then pins, and users can return to "latest". |
-| **Release** | **0.6.0, marked breaking,** because the minimum Civil OS version goes up to v0.11.1. The Civil OS 0.11 update was released the same way. | A plain `feat`, which gives 0.5.1. |
+The owner chose both on 2026-12-29.
+
+| Question | Decision |
+|---|---|
+| **Pinning the default valuation.** The spec first said that choosing the option already selected adds it to the URL. A browser's `<select>` sends no event for that. | **A "Latest" option,** above the dated ones. Every dated option pins the link, and "Latest" removes the pin. The spec is updated with this plan. |
+| **Release** | **0.6.0, marked breaking,** because the minimum Civil OS version goes up to v0.11.1. |
 
 ## Ground rules
 
@@ -30,7 +32,7 @@
 
 ## Findings
 
-F1 to F3 were tried in a scratch copy, with the parameter added to the signed-in
+F1 to F4 were tried in a scratch copy, with the parameter added to the signed-in
 route.
 
 | # | Finding | Effect on the plan |
@@ -38,9 +40,10 @@ route.
 | F1 | **`retainSearchParams(['valuationId'])` on the signed-in route is enough.** Every link on the parcel page, navigating to another parcel, and the redirect from `/` keep the parameter. The return URL for sign-in has it too. | No link or `navigate` call changes. Map clicks and search picks go through the same path, and are tested. |
 | F2 | **The router parses `?valuationId=123` as a number.** | `validateSearch` turns any value into text, so a malformed one still reaches the page and gets its message. |
 | F3 | **A loader doesn't rerun when only the parameter changes,** unless the route declares it in `loaderDeps`. | Leave `loaderDeps` out. The page's own query reads the new values, so the old fields stay on screen. The loader reads the parameter from `location` for page loads and hover preloads. |
-| F4 | **The map reads the parcel through the same query as the pane,** to share one request. | It must pass the same valuation, or each page load reads the parcel twice. |
-| F5 | **The pane shows "Loading…" on the neighborhood whenever it's showing the previous result.** | It now has two reasons to do so, and has to tell them apart. |
-| F6 | **The improvement page uses `useSuspenseQuery`,** which would blank the page on a new valuation. | It moves to `useQuery` with the previous result as a placeholder, like the pane. |
+| F4 | **Navigating with `valuationId: undefined` removes it,** although the route retains it. Links then leave it out too, and Back restores it. | That's how "Latest" works. |
+| F5 | **The map reads the parcel through the same query as the pane,** to share one request. | It must pass the same valuation, or each page load reads the parcel twice. |
+| F6 | **The pane shows "Loading…" on the neighborhood whenever it's showing the previous result.** | It now has two reasons to do so, and has to tell them apart. |
+| F7 | **The improvement page uses `useSuspenseQuery`,** which would blank the page on a new valuation. | It moves to `useQuery` with the previous result as a placeholder, like the pane. |
 
 ## Steps
 
@@ -51,8 +54,8 @@ route.
   zero never shows a minus sign. Text that isn't a decimal is shown as it came,
   and makes a total `—`.
 - `src/valuation.ts`: sort the list, label each option (date in UTC, with the ID
-  for repeated dates and in place of a missing one), and select from the URL's
-  value, the list and the time.
+  for repeated dates and in place of a missing one), find what "Latest" stands
+  for, and select from the URL's value, the list and the time.
 - **"Now" is when the list was loaded,** which the query cache keeps. The loader
   and the page then always agree on the default. A tab left open past a
   valuation's date keeps its default until it's reloaded.
@@ -66,24 +69,27 @@ route.
   middleware, and the list prefetched beside the neighborhood definitions. A
   failure doesn't stop the app.
 - `src/routes/ValuationSelect.tsx`: the selector, in every state of the spec's
-  table, and a hook that gives pages the selected ID. Choosing pushes a history
-  entry and doesn't scroll.
+  table, and a hook that gives pages the selected ID. A dated option sets the
+  parameter, and "Latest" removes it (F4). Either pushes a history entry and
+  doesn't scroll.
 - `src/test/fixtures.ts`: two past valuations and a future one. `recordCalls` in
   `src/test/appRouter.tsx` also leaves out the new startup call.
 - Tests: the parameter through a record link, a map click, a search pick, the
-  navbar, `/` and sign-in; each selector state; Back.
+  navbar, `/` and sign-in; each selector state; pinning the valuation "Latest"
+  stands for; returning to "Latest"; no "Latest" when every valuation is in the
+  future; Back.
 - Nothing shows the selector yet.
 
 **3.** `feat: show a valuation's values on the parcel pane`
 
 - `src/api/parcels.ts`: `parcelQuery` takes the valuation. The loader, the pane
-  and the map (F4) all pass it. The map reads the current one when a parcel is
+  and the map (F5) all pass it. The map reads the current one when a parcel is
   selected, and doesn't react when it changes.
 - `src/routes/ParcelsLayout.tsx`: the selector, under the neighborhood one.
 - `src/routes/ParcelPane.tsx`:
   - the Values table and note, replacing the four value fields;
   - it remembers which definition and valuation the shown result was read
-    under, so each change shows "Loading…" only on its own fields (F5).
+    under, so each change shows "Loading…" only on its own fields (F6).
 - Tests: values, totals, `—` when a part is unset, zero improvements, no old
   value while loading, one parcel read per page load, a failed list, an unknown
   ID never sent, and the map not recreated or moved.
@@ -91,7 +97,7 @@ route.
 **4.** `feat: show a valuation's values on the improvement page`
 
 - `src/api/improvements.ts` and the loader pass the valuation.
-- `src/routes/ImprovementPage.tsx`: the selector, two fields, the note, and F6.
+- `src/routes/ImprovementPage.tsx`: the selector, two fields, the note, and F7.
 - Tests: as in step 3, where they apply. The existing test that no
   `valuationId` is sent changes to expect the selected one.
 
@@ -127,7 +133,8 @@ else, find out which is wrong before changing either. Assessed values are 90% of
 these.
 
 It also covers a shared link in a new browser session, an unknown ID, a malformed
-one, Back, and signing in with the parameter in the URL.
+one, pinning the latest valuation and returning to "Latest", Back, and signing in
+with the parameter in the URL.
 
 ## Proof (in the PR description)
 
