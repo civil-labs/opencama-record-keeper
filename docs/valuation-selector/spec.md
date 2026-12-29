@@ -6,7 +6,7 @@
 | **Date** | 2026-12-29 |
 | **Status** | Draft. Written from a spec brainstorm on 2026-12-29. Accepted when merged. |
 | **Intent** | None. Written straight from the brainstorm. The MVP and [improvement page](../improvement-page/spec.md) specs both left choosing a valuation to a later spec. |
-| **Depends on** | The Civil OS read rule, [civil-os `docs/valuation-read-rule/spec.md`](https://github.com/civil-labs/civil-os/blob/main/docs/valuation-read-rule/spec.md), in a Civil OS release. |
+| **Depends on** | The Civil OS read rule, [civil-os `docs/archive/valuation-read-rule/spec.md`](https://github.com/civil-labs/civil-os/blob/main/docs/archive/valuation-read-rule/spec.md), in a Civil OS release. |
 
 People use Record Keeper to look up a property's current and historical
 values. Today it shows none: the value fields are always empty, because the
