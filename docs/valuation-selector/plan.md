@@ -14,14 +14,14 @@ The owner chose both on 2026-12-29.
 | Question | Decision |
 |---|---|
 | **Pinning the default valuation.** The spec first said that choosing the option already selected adds it to the URL. A browser's `<select>` sends no event for that. | **A "Latest" option,** above the dated ones. Every dated option pins the link, and "Latest" removes the pin. The spec is updated with this plan. |
-| **Release** | **0.6.0, marked breaking,** because the minimum Civil OS version goes up to v0.11.1. |
+| **Release** | **Part of 0.5.0,** with the Civil OS 0.11 update, which isn't released yet. 0.5.0's minimum Civil OS version becomes v0.11.1. |
 
 ## Ground rules
 
 - **One PR,** `feat/valuation-selector`, on its own branch off `main` after this
   plan merges. The agent never pushes to `main`, and the owner merges.
-- **0.5.0 goes out first.** Its release PR (#46) merges before this work does,
-  so the Civil OS 0.11 update ships on its own.
+- **0.5.0 waits for this.** Its release PR (#46) stays open until this work
+  merges. release-please then adds this to it, and the version stays 0.5.0.
 - **PR title:** `feat!: choose which valuation's values to show`. The body ends
   with the block in [Release note](#release-note).
 - **Every commit passes** `npm run typecheck`, `npm run lint`, `npm test` and
@@ -103,7 +103,8 @@ route.
 
 **5.** `docs: the valuation selector`
 
-- `README.md`: Civil OS v0.11.1 or later, and "Upgrading to v0.6.0".
+- `README.md`: Civil OS v0.11.1 or later, for the local stack and in "Upgrading to
+  v0.5.0", which now says v0.11.0.
 - `docs/mvp/spec.md`: the "No search params" rule, the parcel pane's value
   fields, the minimum version, and "Changed by".
 - `docs/improvement-page/spec.md` and `smoke.md`: values are shown.
@@ -150,12 +151,22 @@ with the parameter in the URL.
 BEGIN_COMMIT_OVERRIDE
 feat!: choose which valuation's values to show
 
-BREAKING CHANGE: needs Civil OS v0.11.1 or later. On v0.11.0, older valuations can show missing or incomplete values with no error. Upgrade Civil OS first, then Record Keeper. config.json doesn't change.
+BREAKING CHANGE: needs Civil OS v0.11.1 or later, not only v0.11.0. On v0.11.0, older valuations can show missing or incomplete values with no error. Upgrade Civil OS first, then Record Keeper. config.json doesn't change.
 END_COMMIT_OVERRIDE
 ```
 
+The 0.5.0 changelog will also carry the Civil OS 0.11 update's note, which says
+v0.11.0. This one says that v0.11.1 is what's needed.
+
+After this merges, check that #46 still says 0.5.0 and lists both changes. The
+owner then merges it.
+
 ## Risks
 
+- **0.5.0 merged too early.** The selector would then need a release of its own,
+  0.6.0, and the README would need its own upgrade note.
+- **The neighborhood page fix waits too.** Until 0.5.0 is out, Record Keeper 0.4.0
+  on Civil OS v0.11 says that every neighborhood has no definitions.
 - **An older Civil OS shows incomplete values with no error.** The app can't
   detect it. The README and release note give the minimum.
 - **A valuation created before its values are loaded** becomes the default once
