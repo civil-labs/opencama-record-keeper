@@ -1,0 +1,160 @@
+# Plan: valuation selector
+
+| | |
+|---|---|
+| **Implements** | [`spec.md`](spec.md) (accepted, merged in `0f1c971`, #41, and corrected with this plan) |
+| **Author** | Claude (drafted for Jackson, owner / approving engineer) |
+| **Date** | 2026-12-29 |
+| **Status** | Draft. Accepted when merged. |
+
+## Decisions to approve with this plan
+
+| Question | Proposed | Alternative |
+|---|---|---|
+| **Pinning the default valuation.** The spec said that choosing the option already selected adds it to the URL. A browser's `<select>` sends no event for that. | **Drop the rule.** To pin the latest valuation, choose another and come back. This PR corrects the spec. | A separate "Latest (2025-01-01)" option above the dated ones. Every dated option then pins, and users can return to "latest". |
+| **Release** | **0.6.0, marked breaking,** because the minimum Civil OS version goes up to v0.11.1. The Civil OS 0.11 update was released the same way. | A plain `feat`, which gives 0.5.1. |
+
+## Ground rules
+
+- **One PR,** `feat/valuation-selector`, on its own branch off `main` after this
+  plan merges. The agent never pushes to `main`, and the owner merges.
+- **0.5.0 goes out first.** Its release PR (#46) merges before this work does,
+  so the Civil OS 0.11 update ships on its own.
+- **PR title:** `feat!: choose which valuation's values to show`. The body ends
+  with the block in [Release note](#release-note).
+- **Every commit passes** `npm run typecheck`, `npm run lint`, `npm test` and
+  `npm run build`.
+- **Plan and code stay in sync.** A departure is recorded under "As built" in the
+  same commit. If it changes the spec, the agent stops and asks first.
+- **No new dependency.** Synthetic values only: this repo is public.
+
+## Findings
+
+F1 to F3 were tried in a scratch copy, with the parameter added to the signed-in
+route.
+
+| # | Finding | Effect on the plan |
+|---|---|---|
+| F1 | **`retainSearchParams(['valuationId'])` on the signed-in route is enough.** Every link on the parcel page, navigating to another parcel, and the redirect from `/` keep the parameter. The return URL for sign-in has it too. | No link or `navigate` call changes. Map clicks and search picks go through the same path, and are tested. |
+| F2 | **The router parses `?valuationId=123` as a number.** | `validateSearch` turns any value into text, so a malformed one still reaches the page and gets its message. |
+| F3 | **A loader doesn't rerun when only the parameter changes,** unless the route declares it in `loaderDeps`. | Leave `loaderDeps` out. The page's own query reads the new values, so the old fields stay on screen. The loader reads the parameter from `location` for page loads and hover preloads. |
+| F4 | **The map reads the parcel through the same query as the pane,** to share one request. | It must pass the same valuation, or each page load reads the parcel twice. |
+| F5 | **The pane shows "Loading…" on the neighborhood whenever it's showing the previous result.** | It now has two reasons to do so, and has to tell them apart. |
+| F6 | **The improvement page uses `useSuspenseQuery`,** which would blank the page on a new valuation. | It moves to `useQuery` with the previous result as a placeholder, like the pane. |
+
+## Steps
+
+**1.** `feat: exact money and valuation rules`
+
+- `src/money.ts`: parse a decimal string to ten-thousandths as a `BigInt`; add;
+  format as `$1,234.50`, rounding half away from zero. An amount that rounds to
+  zero never shows a minus sign. Text that isn't a decimal is shown as it came,
+  and makes a total `—`.
+- `src/valuation.ts`: sort the list, label each option (date in UTC, with the ID
+  for repeated dates and in place of a missing one), and select from the URL's
+  value, the list and the time.
+- **"Now" is when the list was loaded,** which the query cache keeps. The loader
+  and the page then always agree on the default. A tab left open past a
+  valuation's date keeps its default until it's reloaded.
+- IDs in the URL match in any letter case.
+- Tests: every case under the spec's "Unit tests".
+
+**2.** `feat: keep a valuation in the URL`
+
+- `src/api/lookups.ts`: `valuationsQuery`, cached for the session.
+- `src/router.tsx`: on the signed-in route, `validateSearch`, the retain
+  middleware, and the list prefetched beside the neighborhood definitions. A
+  failure doesn't stop the app.
+- `src/routes/ValuationSelect.tsx`: the selector, in every state of the spec's
+  table, and a hook that gives pages the selected ID. Choosing pushes a history
+  entry and doesn't scroll.
+- `src/test/fixtures.ts`: two past valuations and a future one. `recordCalls` in
+  `src/test/appRouter.tsx` also leaves out the new startup call.
+- Tests: the parameter through a record link, a map click, a search pick, the
+  navbar, `/` and sign-in; each selector state; Back.
+- Nothing shows the selector yet.
+
+**3.** `feat: show a valuation's values on the parcel pane`
+
+- `src/api/parcels.ts`: `parcelQuery` takes the valuation. The loader, the pane
+  and the map (F4) all pass it. The map reads the current one when a parcel is
+  selected, and doesn't react when it changes.
+- `src/routes/ParcelsLayout.tsx`: the selector, under the neighborhood one.
+- `src/routes/ParcelPane.tsx`:
+  - the Values table and note, replacing the four value fields;
+  - it remembers which definition and valuation the shown result was read
+    under, so each change shows "Loading…" only on its own fields (F5).
+- Tests: values, totals, `—` when a part is unset, zero improvements, no old
+  value while loading, one parcel read per page load, a failed list, an unknown
+  ID never sent, and the map not recreated or moved.
+
+**4.** `feat: show a valuation's values on the improvement page`
+
+- `src/api/improvements.ts` and the loader pass the valuation.
+- `src/routes/ImprovementPage.tsx`: the selector, two fields, the note, and F6.
+- Tests: as in step 3, where they apply. The existing test that no
+  `valuationId` is sent changes to expect the selected one.
+
+**5.** `docs: the valuation selector`
+
+- `README.md`: Civil OS v0.11.1 or later, and "Upgrading to v0.6.0".
+- `docs/mvp/spec.md`: the "No search params" rule, the parcel pane's value
+  fields, the minimum version, and "Changed by".
+- `docs/improvement-page/spec.md` and `smoke.md`: values are shown.
+- The other smoke checklists: v0.11.1 or later.
+- New `docs/valuation-selector/smoke.md`.
+
+## Smoke run
+
+Headless Firefox against Civil OS v0.11.1, in its own compose project
+(`civil-os-e2e`), removed afterwards. If something else holds its ports, the agent
+asks the owner. It covers the new checklist, and the existing ones again, because
+every link changes.
+
+Market values the new checklist expects:
+
+| Parcel | Valuation | Land | Improvements | Total |
+|---|---|---|---|---|
+| 2 | 2025-01-01 | $110,000.00 | $84,000.00 | $194,000.00 |
+| 2 | 2023-01-01 | — | — | — |
+| 16, whose building was demolished in 2024 | 2025-01-01 | $180,000.00 | $0.00 | $180,000.00 |
+| 16 | 2023-01-01 | $170,000.00 | $108,000.00 | $278,000.00 |
+| 18, built on in 2024 | 2025-01-01 | $190,000.00 | — | — |
+| 18 | 2023-01-01 | $180,000.00 | $0.00 | $180,000.00 |
+
+They're worked out from the fixtures' description. If the app shows something
+else, find out which is wrong before changing either. Assessed values are 90% of
+these.
+
+It also covers a shared link in a new browser session, an unknown ID, a malformed
+one, Back, and signing in with the parameter in the URL.
+
+## Proof (in the PR description)
+
+| Spec's success criterion | Shown by |
+|---|---|
+| Open a parcel, choose an older valuation, and see its values | Step 3's tests; the smoke table above |
+| Someone else who opens the URL sees the same valuation | The sign-in test; the smoke run's new session |
+| No value without its valuation visible in the selector | The loading, failed list and unknown ID tests |
+
+## Release note
+
+```
+BEGIN_COMMIT_OVERRIDE
+feat!: choose which valuation's values to show
+
+BREAKING CHANGE: needs Civil OS v0.11.1 or later. On v0.11.0, older valuations can show missing or incomplete values with no error. Upgrade Civil OS first, then Record Keeper. config.json doesn't change.
+END_COMMIT_OVERRIDE
+```
+
+## Risks
+
+- **An older Civil OS shows incomplete values with no error.** The app can't
+  detect it. The README and release note give the minimum.
+- **A valuation created before its values are loaded** becomes the default once
+  its date arrives, and shows `—`. The spec accepts this until Civil OS has a
+  status for valuations.
+
+## As built
+
+Nothing yet.

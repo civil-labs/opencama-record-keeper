@@ -37,8 +37,9 @@ page.
   with no values ignore it.
 - **Without it,** the default applies, and the app doesn't add it. So a link
   without it can show a newer valuation later.
-- **Choosing any option adds it,** including the one that's already the
-  default. That pins the link to that valuation.
+- **Choosing another option adds it,** which pins the link to that valuation.
+  A browser's select reports nothing when the selected option is picked again,
+  so pinning the default means choosing another valuation and then coming back.
 - **Choosing adds a history entry,** so Back returns to the previous
   selection.
 - **Signing in** keeps it, as part of the return URL.
