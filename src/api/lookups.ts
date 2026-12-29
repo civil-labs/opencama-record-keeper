@@ -5,6 +5,7 @@ import {
   ImprovementsService,
   LandUsesService,
   NeighborhoodsService,
+  ValuationsService,
   ZoningService,
 } from '@civil-labs/civil-os-api'
 import type { Transport } from '@connectrpc/connect'
@@ -32,6 +33,15 @@ export const neighborhoodDefinitionsQuery = (transport: Transport) => ({
     {},
     { transport },
   ),
+  ...definitionsQueryOptions,
+})
+
+/**
+ * The valuations, fetched on app load for the valuation selector, and kept as
+ * the neighborhood definitions are.
+ */
+export const valuationsQuery = (transport: Transport) => ({
+  ...createQueryOptions(ValuationsService.method.getValuations, {}, { transport }),
   ...definitionsQueryOptions,
 })
 
