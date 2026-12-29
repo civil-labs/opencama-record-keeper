@@ -5,12 +5,12 @@ import { useTransport } from '@connectrpc/connect-query'
 import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
 import { notFound, useParams } from '@tanstack/react-router'
 import {
+  labels,
   landUsesQuery,
   neighborhoodDefinitionsQuery,
   neighborhoodsQuery,
   zoningQuery,
 } from '../api/lookups.ts'
-import { ErrorAlert } from '../components/ErrorAlert.tsx'
 import { Fields } from '../components/Fields.tsx'
 
 /** The entry for `id`, or a "Not found" for the route. */
@@ -77,6 +77,8 @@ export function NeighborhoodPage() {
   const { neighborhoodId } = useParams({ from: '/app/neighborhoods/$neighborhoodId' })
   const transport = useTransport()
   const { data } = useSuspenseQuery(neighborhoodsQuery(transport))
+  // Fetched on app load. Until it's there, or if it failed, the ID is shown.
+  const definitions = useQuery(neighborhoodDefinitionsQuery(transport))
   const neighborhood = entry(data.neighborhoods, neighborhoodId)
   return (
     <>
@@ -85,35 +87,17 @@ export function NeighborhoodPage() {
         fields={[
           { label: 'ID', kind: 'text', value: neighborhood.id },
           { label: 'Name', kind: 'text', value: neighborhood.name },
+          {
+            label: 'Neighborhood definition',
+            kind: 'record',
+            type: 'neighborhoodDefinition',
+            id: neighborhood.neighborhoodDefinitionId,
+            text: labels(definitions.data?.neighborhoodDefinitions)[
+              neighborhood.neighborhoodDefinitionId
+            ],
+          },
         ]}
       />
-      <DefinitionsSection ids={neighborhood.neighborhoodDefinitionIds} />
     </>
-  )
-}
-
-/**
- * The definitions that use a neighborhood, by name. Definitions have no page,
- * so they're plain text. A secondary section: it loads and fails on its own.
- */
-function DefinitionsSection({ ids }: { ids: string[] }) {
-  const definitions = useQuery(neighborhoodDefinitionsQuery(useTransport()))
-  return (
-    <section>
-      <h2>Neighborhood definitions</h2>
-      {definitions.isError ? (
-        <ErrorAlert error={definitions.error} />
-      ) : ids.length === 0 ? (
-        <p>None.</p>
-      ) : (
-        <ul>
-          {ids.map((id) => (
-            <li key={id}>
-              {definitions.data?.neighborhoodDefinitions[id]?.name ?? id}
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
   )
 }

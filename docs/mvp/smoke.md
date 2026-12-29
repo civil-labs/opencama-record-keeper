@@ -7,7 +7,7 @@ and the header of `database/fixtures/synthetic.sql`).
 
 ## Setup
 
-1. In civil-os (v0.7.1 or later), start from a clean stack: `mise run down`, then
+1. In civil-os (v0.11.0 or later), start from a clean stack: `mise run down`, then
    `mise run up`.
 2. Here, run `npm ci`, then `npm run dev`, and open <http://localhost:3000>.
    **Or, to check an image** instead of the dev server, run it on port 3000:
@@ -68,13 +68,20 @@ From transfer 3:
 
 On parcel 2:
 
-- [ ] Choose "Fixture market areas". The Neighborhood field shows "Loading…", then
-      "Fixture Market Area". The rest of the pane and the map don't change.
-- [ ] Go to a transfer and press Back: "Fixture market areas" is still selected.
+- [ ] Choose "Fixture wards". The Neighborhood field shows "Loading…", then
+      "Fixture Ward A". The rest of the pane and the map don't change.
+- [ ] Go to a transfer and press Back: "Fixture wards" is still selected.
 - [ ] Reload: still selected.
 - [ ] Open the app in a new tab: still selected there.
 - [ ] Choose "Fixture districts" in the new tab: the first tab follows, and shows
       "North Fixture".
+
+Two neighborhoods are named "North Fixture", one in each definition:
+
+- [ ] Parcel 2's, under "Fixture districts", opens a page whose Neighborhood
+      definition is "Fixture districts", as plain text.
+- [ ] Parcel 7's, under "Fixture wards", opens a different page, whose Neighborhood
+      definition is "Fixture wards".
 
 ## 5. Back retraces every hop
 
@@ -100,8 +107,9 @@ On parcel 2:
       then open a parcel or record page not yet viewed. The page shows
       `Unavailable: …` with a Retry button. Run `docker compose start database-reader`
       and press Retry: the record loads.
-- [ ] **Voided and geometry-less parcels:** parcels 20 (voided) and 21 (no geometry)
-      say "No parcel with this ID.". Parcel reads leave both out.
+- [ ] **A voided parcel:** parcel 20 says "No parcel with this ID.".
+- [ ] **A parcel with no geometry:** parcel 21 opens, and says "This parcel has no map
+      geometry.". Nothing is highlighted on the map.
 
 ## 8. Address and party pages
 

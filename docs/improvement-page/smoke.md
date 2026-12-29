@@ -8,7 +8,7 @@ the header of `database/fixtures/synthetic.sql`).
 
 ## Setup
 
-1. **Start civil-os v0.7.1 or later on the synthetic data.**
+1. **Start civil-os v0.11.0 or later on the synthetic data.**
    - On a machine whose default compose stack holds only the synthetic
      fixtures, `mise run up` in civil-os is enough.
    - If the default stack's database holds anything worth keeping, don't

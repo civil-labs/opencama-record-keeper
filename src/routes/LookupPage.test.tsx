@@ -3,7 +3,7 @@ import {
   NeighborhoodsService,
   ZoningService,
 } from '@civil-labs/civil-os-api'
-import { createRouterTransport } from '@connectrpc/connect'
+import { Code, ConnectError, createRouterTransport } from '@connectrpc/connect'
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, test } from 'vitest'
 import { renderApp } from '../test/appRouter.tsx'
@@ -17,7 +17,7 @@ const DEF_A = '44444444-4444-4444-8444-444444444444'
 const DEF_B = '55555555-5555-4555-8555-555555555555'
 const MISSING = '99999999-9999-4999-8999-999999999999'
 
-function fakeTransport(calls: string[]) {
+function fakeTransport(calls: string[], definitionsFail = false) {
   return createRouterTransport(({ service }) => {
     service(LandUsesService, {
       getLandUses: () => {
@@ -44,15 +44,18 @@ function fakeTransport(calls: string[]) {
     service(NeighborhoodsService, {
       getNeighborhoods: () => ({
         neighborhoods: {
-          [HOOD]: { id: HOOD, name: 'Harbor', neighborhoodDefinitionIds: [DEF_A, DEF_B] },
+          [HOOD]: { id: HOOD, name: 'Harbor', neighborhoodDefinitionId: DEF_A },
         },
       }),
-      getNeighborhoodDefinitions: () => ({
-        neighborhoodDefinitions: {
-          [DEF_A]: { id: DEF_A, name: 'Assessment areas' },
-          [DEF_B]: { id: DEF_B, name: 'Planning districts' },
-        },
-      }),
+      getNeighborhoodDefinitions: () => {
+        if (definitionsFail) throw new ConnectError('not allowed', Code.PermissionDenied)
+        return {
+          neighborhoodDefinitions: {
+            [DEF_A]: { id: DEF_A, name: 'Assessment areas' },
+            [DEF_B]: { id: DEF_B, name: 'Planning districts' },
+          },
+        }
+      },
     })
   })
 }
@@ -75,11 +78,21 @@ describe('lookup pages', () => {
     expect(screen.getByText('0.5')).toBeDefined()
   })
 
-  test('neighborhood: lists its definitions by name', async () => {
+  test('neighborhood: its fields, with its one definition as plain text', async () => {
     await renderApp(`/neighborhoods/${HOOD}`, fakeTransport([]))
     expect(await screen.findByRole('heading', { name: 'Neighborhood: Harbor' })).toBeDefined()
     expect(await screen.findByText('Assessment areas')).toBeDefined()
-    expect(screen.getByText('Planning districts')).toBeDefined()
+    expect(screen.getByText('Neighborhood definition')).toBeDefined()
+    expect(screen.queryByRole('link', { name: 'Assessment areas' })).toBeNull()
+    expect(screen.queryByText('Planning districts')).toBeNull()
+  })
+
+  test("neighborhood: its definition's ID when the definitions can't be read", async () => {
+    await renderApp(`/neighborhoods/${HOOD}`, fakeTransport([], true))
+    expect(await screen.findByText(DEF_A)).toBeDefined()
+    expect(screen.getByText('Harbor')).toBeDefined()
+    expect(screen.getByText(HOOD)).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   test.each([
