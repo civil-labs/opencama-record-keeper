@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.5.0](https://github.com/civil-labs/opencama-record-keeper/compare/v0.4.0...v0.5.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* needs Civil OS v0.11.1 or later, not only v0.11.0. On v0.11.0, older valuations can show missing or incomplete values with no error. Upgrade Civil OS first, then Record Keeper. config.json doesn't change.
+* needs Civil OS v0.11.0 or later. Upgrade Civil OS first, then Record Keeper. config.json doesn't change.
+
+### Features
+
+* choose which valuation's values to show ([8170dd0](https://github.com/civil-labs/opencama-record-keeper/commit/8170dd0e1a77db2bf1791169fbdba82fcbc3d52f))
+* support Civil OS 0.11 ([5bcf680](https://github.com/civil-labs/opencama-record-keeper/commit/5bcf6809db507afc648a35e1c1f33180174f78a6))
+
 ## [0.4.0](https://github.com/civil-labs/opencama-record-keeper/compare/v0.3.1...v0.4.0) (2026-12-02)
 
 
