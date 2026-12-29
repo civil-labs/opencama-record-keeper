@@ -9,6 +9,7 @@ import {
   notFound,
   Outlet,
   redirect,
+  retainSearchParams,
   useMatches,
   useRouteContext,
   type RouterHistory,
@@ -23,6 +24,7 @@ import {
   landUsesQuery,
   neighborhoodDefinitionsQuery,
   neighborhoodsQuery,
+  valuationsQuery,
   zoningQuery,
 } from './api/lookups.ts'
 import { parcelExtentQuery, parcelQuery } from './api/parcels.ts'
@@ -31,6 +33,7 @@ import { transferQuery } from './api/transfers.ts'
 import type { Auth } from './auth.ts'
 import type { Config } from './config.ts'
 import { currentDefinitionId, type DefinitionChoice } from './neighborhoodDefinition.ts'
+import { currentValuationId } from './valuation.ts'
 import { Navbar } from './components/Navbar.tsx'
 import { RouteError } from './components/RouteError.tsx'
 import { AddressPage } from './routes/AddressPage.tsx'
@@ -104,22 +107,44 @@ const callbackRoute = createRoute({
   errorComponent: CallbackError,
 })
 
+export interface AppSearch {
+  /** The valuation whose values are shown. Unset, the latest one applies. */
+  valuationId?: string
+}
+
+/**
+ * The query parameters every signed-in page accepts. The router parses each
+ * value as JSON, so `?valuationId=1` arrives as a number; as text, a malformed
+ * ID still reaches the page, which says it wasn't found.
+ */
+function validateAppSearch(search: Record<string, unknown>): AppSearch {
+  const { valuationId } = search
+  if (valuationId === undefined) return {}
+  return { valuationId: typeof valuationId === 'string' ? valuationId : JSON.stringify(valuationId) }
+}
+
 /** Everything signed in. Its beforeLoad sends anyone without a session to sign-in. */
 const appRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: 'app',
+  validateSearch: validateAppSearch,
+  // Every link and navigation keeps the valuation, unless it sets or removes it.
+  search: { middlewares: [retainSearchParams(['valuationId'])] },
   beforeLoad: async ({ context, location }) => {
     const token = await context.auth.getAccessToken()
     if (token === null) await context.auth.signIn(location.href)
   },
   /**
-   * The neighborhood definitions, once per app load (cached for good), for
-   * the parcels page's selector and the parcel reads. It needs a token, so it
-   * runs after the auth check. A failure doesn't stop the app: the selector
-   * shows the error, and parcels are read with no definition.
+   * The neighborhood definitions and the valuations, once per app load (cached
+   * for good), for their selectors and the reads under them. It needs a token,
+   * so it runs after the auth check. A failure doesn't stop the app: the
+   * selector shows the error, and records are read without a selection.
    */
   loader: ({ context: { queryClient, transport } }) =>
-    queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+    Promise.all([
+      queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+      queryClient.prefetchQuery(valuationsQuery(transport)),
+    ]),
   component: function AppLayout() {
     const { auth, recentPicks } = useRouteContext({ from: '/app' })
     const fullBleed = useMatches({
@@ -156,16 +181,30 @@ export function parseUuid(value: string): string {
 }
 
 /**
- * The parcel under the selected neighborhood definition. Loaders run in
- * parallel, so this waits for the app route's definitions request (shared,
- * never thrown) before choosing; otherwise the parcel would be read with no
- * definition, then again once they arrive.
+ * The valuation that a location's search selects. Loaders run in parallel, so
+ * this waits for the app route's request for the list (shared, never thrown);
+ * otherwise the record would be read with no values, then again once it
+ * arrives.
  */
-async function readParcel(context: RouterContext, parcelId: string) {
+async function readValuationId({ queryClient, transport }: RouterContext, search: object) {
+  await queryClient.prefetchQuery(valuationsQuery(transport))
+  const { valuationId } = validateAppSearch({ ...search })
+  return currentValuationId(queryClient, transport, valuationId)
+}
+
+/**
+ * The parcel under the selected neighborhood definition and valuation, after
+ * waiting for both lists. The loader doesn't rerun when only the valuation
+ * changes: the pane reads the new values itself, and keeps the rest on screen.
+ */
+async function readParcel(context: RouterContext, parcelId: string, search: object) {
   const { queryClient, transport, definitionChoice } = context
-  await queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport))
+  const [valuationId] = await Promise.all([
+    readValuationId(context, search),
+    queryClient.prefetchQuery(neighborhoodDefinitionsQuery(transport)),
+  ])
   const definitionId = currentDefinitionId(queryClient, transport, definitionChoice)
-  return queryClient.ensureQueryData(parcelQuery(transport, parcelId, definitionId))
+  return queryClient.ensureQueryData(parcelQuery(transport, parcelId, definitionId, valuationId))
 }
 
 /**
@@ -195,17 +234,18 @@ const parcelRoute = createRoute({
     stringify: ({ parcelId }) => ({ parcelId }),
   },
   /**
-   * Prefetches the parcel under the selected neighborhood definition, and the
-   * lookups its labels use, and starts its extent for the map, in parallel.
+   * Prefetches the parcel under the selected neighborhood definition and
+   * valuation, and the lookups its labels use, and starts its extent for the
+   * map, in parallel.
    * Transfers load on their own. The improvement conditions lookup is only
    * started: a failure there shows the condition's ID, not an error.
    */
-  loader: async ({ context, params: { parcelId } }) => {
+  loader: async ({ context, params: { parcelId }, location }) => {
     const { queryClient, transport } = context
     void queryClient.prefetchQuery(parcelExtentQuery(transport, parcelId))
     void queryClient.prefetchQuery(improvementConditionsQuery(transport))
     const [parcel] = await Promise.all([
-      readParcel(context, parcelId),
+      readParcel(context, parcelId, location.search),
       queryClient.ensureQueryData(landUsesQuery(transport)),
       queryClient.ensureQueryData(zoningQuery(transport)),
       queryClient.ensureQueryData(neighborhoodsQuery(transport)),
@@ -271,13 +311,18 @@ const improvementRoute = createRoute({
   },
   /**
    * Starts the three lookups the labels use, without waiting on them or
-   * failing on them, then waits for the improvement itself.
+   * failing on them, then waits for the improvement itself, under the selected
+   * valuation. As with a parcel, the page reads another valuation's values.
    */
-  loader: async ({ context: { queryClient, transport }, params: { improvementId } }) => {
+  loader: async ({ context, params: { improvementId }, location }) => {
+    const { queryClient, transport } = context
     void queryClient.prefetchQuery(improvementTypesQuery(transport))
     void queryClient.prefetchQuery(improvementConditionsQuery(transport))
     void queryClient.prefetchQuery(improvementQualitiesQuery(transport))
-    const data = await queryClient.ensureQueryData(improvementQuery(transport, improvementId))
+    const valuationId = await readValuationId(context, location.search)
+    const data = await queryClient.ensureQueryData(
+      improvementQuery(transport, improvementId, valuationId),
+    )
     if (!(improvementId in data.improvements)) throw notFound()
   },
   component: ImprovementPage,

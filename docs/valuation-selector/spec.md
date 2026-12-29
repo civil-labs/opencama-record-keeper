@@ -81,8 +81,9 @@ the default.
 The selector goes under the neighborhood definition selector, and like it
 stays in place when the selected parcel changes.
 
-A new **Values** section, between the parcel's fields and Improvements,
-replaces the four value fields in those lists:
+A new **Values** section, directly under the selector and above the parcel's
+heading, replaces the four value fields in the lists below. There, a change of
+valuation shows without scrolling:
 
 | | Market | Assessed |
 |---|---|---|

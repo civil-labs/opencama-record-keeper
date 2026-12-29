@@ -175,4 +175,18 @@ owner then merges it.
 
 ## As built
 
-Nothing yet.
+Built as planned, with these details:
+
+- **The selector's own tests are in step 3's commit,** since no page shows it
+  before then.
+- **The Values table is directly under the selector,** above the parcel's heading.
+  The owner asked for this on 2026-12-29, after the smoke run below. The spec is
+  updated.
+- **The Values table is its own component,** `src/components/ValuesTable.tsx`.
+- **A failed list is tried again** when a page that uses it opens, as the
+  neighborhood definitions are. Its error shows once that attempt fails.
+- **If another valuation's read fails on the improvement page,** the selector
+  stays beside the error, so the user can choose again.
+- **Smoke run,** 2026-12-29, Firefox against Civil OS v0.11.1: the new checklist
+  and the MVP, address search and improvement ones pass, with the values in the
+  table above. The address search checklist's screen reader section wasn't run.

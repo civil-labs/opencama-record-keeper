@@ -69,6 +69,66 @@ test('the neighborhood definitions load once, on app load, and stay cached', asy
   expect(calls.filter((c) => c.method === 'getNeighborhoodDefinitions')).toHaveLength(1)
 })
 
+describe('the valuation in the URL', () => {
+  const V = IDS.olderValuation
+
+  test('the redirect from / keeps it', async () => {
+    const { router } = await renderApp(`/?valuationId=${V}`)
+    expect(router.state.location.href).toBe(`/parcels?valuationId=${V}`)
+  })
+
+  test('without it, no link adds it', async () => {
+    const { transport } = fakeCivilOs()
+    const { router } = await renderApp(`/addresses/${IDS.address}`, transport)
+    await screen.findByRole('link', { name: IDS.improvement })
+    expect(router.state.location.href).toBe(`/addresses/${IDS.address}`)
+    for (const link of screen.getAllByRole('link')) {
+      expect(link.getAttribute('href')).not.toContain('valuationId')
+    }
+  })
+
+  test('every link keeps it, to records and in the navbar, and so does following one', async () => {
+    const { transport } = fakeCivilOs()
+    const { router } = await renderApp(`/addresses/${IDS.address}?valuationId=${V}`, transport)
+    const improvement = await screen.findByRole('link', { name: IDS.improvement })
+    const links = screen.getAllByRole('link')
+    expect(links.length).toBeGreaterThan(3)
+    for (const link of links) expect(link.getAttribute('href')).toContain(`?valuationId=${V}`)
+    fireEvent.click(improvement)
+    await waitFor(() =>
+      expect(router.state.location.href).toBe(`/improvements/${IDS.improvement}?valuationId=${V}`),
+    )
+  })
+
+  test('a search pick keeps it', async () => {
+    const { transport } = fakeCivilOs()
+    const { router } = await renderApp(`/addresses/${IDS.address}?valuationId=${V}`, transport)
+    const box = screen.getByRole('combobox', { name: 'Search addresses' })
+    fireEvent.focus(box)
+    fireEvent.change(box, { target: { value: '2 fixture way' } })
+    fireEvent.click((await screen.findAllByRole('option'))[0] as HTMLElement)
+    await waitFor(() =>
+      expect(router.state.location.href).toBe(`/parcels/${IDS.parcel}?valuationId=${V}`),
+    )
+  })
+
+  test.each([
+    ['1', '1'],
+    ['[1]', '[1]'],
+    ['nope', 'nope'],
+  ])('?valuationId=%s is kept as text', async (value, text) => {
+    const { router } = await renderApp(`/no/such/page?valuationId=${encodeURIComponent(value)}`)
+    expect(router.state.location.search).toEqual({ valuationId: text })
+  })
+
+  test('the list loads once, on app load, and stays cached', async () => {
+    const { transport, calls } = fakeCivilOs()
+    const { router } = await renderApp('/no/such/page', transport)
+    await act(() => router.navigate({ to: '/addresses/$addressId', params: { addressId: IDS.address } }))
+    expect(calls.filter((c) => c.method === 'getValuations')).toHaveLength(1)
+  })
+})
+
 test('hovering an improvement link preloads the improvement', async () => {
   const { transport, calls } = fakeCivilOs()
   await renderApp(`/addresses/${IDS.address}`, transport)
@@ -103,5 +163,12 @@ describe('sign-in guard', () => {
     const { auth, signIn } = authWith(null)
     await renderApp('/parcels?x=1', undefined, auth)
     expect(signIn).toHaveBeenCalledWith('/parcels?x=1')
+  })
+
+  test('signing in returns to the same valuation', async () => {
+    const { auth, signIn } = authWith(null)
+    const url = `/parcels/${IDS.parcel}?valuationId=${IDS.olderValuation}`
+    await renderApp(url, undefined, auth)
+    expect(signIn).toHaveBeenCalledWith(url)
   })
 })

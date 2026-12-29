@@ -5,6 +5,7 @@ import type { ParcelDetails, ParcelImprovementsSummary } from '@civil-labs/civil
 import { useTransport } from '@connectrpc/connect-query'
 import { useQuery } from '@tanstack/react-query'
 import { notFound, useParams } from '@tanstack/react-router'
+import { useState } from 'react'
 import {
   improvementConditionsQuery,
   labels,
@@ -16,7 +17,9 @@ import { parcelQuery } from '../api/parcels.ts'
 import { ErrorAlert } from '../components/ErrorAlert.tsx'
 import { Fields, type Field } from '../components/Fields.tsx'
 import { TransfersList, useTransfersByParcel } from '../components/TransfersList.tsx'
+import { ValuesTable } from '../components/ValuesTable.tsx'
 import { useNeighborhoodDefinition } from './NeighborhoodDefinitionSelect.tsx'
+import { useValuation } from './ValuationSelect.tsx'
 
 function parcelFields(
   parcel: ParcelDetails,
@@ -69,8 +72,6 @@ function parcelFields(
       ids: parcel.zoningIds,
       labels: names.zoning,
     },
-    { label: 'Market land value', kind: 'text', value: parcel.marketLandValue },
-    { label: 'Assessed land value', kind: 'text', value: parcel.assessedLandValue },
     { label: 'Properties', kind: 'json', value: parcel.properties },
   ]
 }
@@ -125,16 +126,6 @@ function improvementFields(
       id: summary?.primaryConditionId,
       text: summary?.primaryConditionId && conditions[summary.primaryConditionId],
     },
-    {
-      label: 'Total market improvement value',
-      kind: 'text',
-      value: summary?.totalMarketImprovementValue,
-    },
-    {
-      label: 'Total assessed improvement value',
-      kind: 'text',
-      value: summary?.totalAssessedImprovementValue,
-    },
   ]
 }
 
@@ -142,12 +133,25 @@ export function ParcelPane() {
   const { parcelId } = useParams({ from: '/app/parcels/$parcelId' })
   const transport = useTransport()
   const { definitionId } = useNeighborhoodDefinition()
-  // The loader fetched this under the same definition. A new definition is a
-  // new query: keep showing this parcel's previous result while it loads.
+  const { valuationId } = useValuation()
+  // The loader fetched this under the same definition and valuation. Another of
+  // either is a new query: keep this parcel's previous result while it loads.
   const query = useQuery({
-    ...parcelQuery(transport, parcelId, definitionId),
+    ...parcelQuery(transport, parcelId, definitionId, valuationId),
     placeholderData: (previous) => (previous?.parcels[parcelId] ? previous : undefined),
   })
+  // What the last loaded result was read under. While it stands in for another,
+  // only the fields that depend on what changed are loading.
+  const [shown, setShown] = useState({ definitionId, valuationId })
+  if (
+    query.isSuccess &&
+    !query.isPlaceholderData &&
+    (shown.definitionId !== definitionId || shown.valuationId !== valuationId)
+  ) {
+    setShown({ definitionId, valuationId })
+  }
+  const loading = (key: keyof typeof shown, now: string | undefined) =>
+    query.isPlaceholderData && shown[key] !== now
   const landUses = useQuery(landUsesQuery(transport))
   const zoning = useQuery(zoningQuery(transport))
   const neighborhoods = useQuery(neighborhoodsQuery(transport))
@@ -162,6 +166,21 @@ export function ParcelPane() {
 
   return (
     <>
+      {/* First, so it's next to the valuation selector above this pane. */}
+      <section>
+        <h2>Values</h2>
+        <ValuesTable
+          details={details}
+          summary={parcel.improvementSummary}
+          loading={loading('valuationId', valuationId)}
+        />
+        {valuationId !== undefined && (
+          <p>
+            Improvement values are for the buildings on the parcel at the valuation&apos;s date.
+            Everything else on this page is current.
+          </p>
+        )}
+      </section>
       <h1>Parcel: {details.formattedAddress || details.parcelId}</h1>
       {details.featureId === undefined && <p>This parcel has no map geometry.</p>}
       <Fields
@@ -169,7 +188,7 @@ export function ParcelPane() {
           landUses: labels(landUses.data?.landUses),
           zoning: labels(zoning.data?.zoning),
           neighborhoods: labels(neighborhoods.data?.neighborhoods),
-        }, query.isPlaceholderData)}
+        }, loading('definitionId', definitionId))}
       />
       <section>
         <h2>Improvements</h2>

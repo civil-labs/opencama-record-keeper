@@ -117,10 +117,130 @@ describe('transfers on the pane', () => {
   })
 })
 
-describe('the neighborhood definition', () => {
-  const neighborhood = () =>
-    pane().getByText('Neighborhood').parentElement?.querySelector('dd')?.textContent
+const cells = () =>
+  within(pane().getByRole('heading', { name: 'Values' }).closest('section') as HTMLElement)
+    .getAllByRole('row')
+    .map((row) => [...row.children].map((cell) => cell.textContent))
+const values = (land: string[], improvements: string[], total: string[]) => [
+  ['', 'Market', 'Assessed'],
+  ['Land', ...land],
+  ['Improvements', ...improvements],
+  ['Total', ...total],
+]
+const LATEST_VALUES = values(
+  ['$110,000.00', '$99,000.00'],
+  ['$84,000.00', '$75,600.00'],
+  ['$194,000.00', '$174,600.00'],
+)
+const NO_VALUES = values(['—', '—'], ['—', '—'], ['—', '—'])
+const LOADING = ['Loading…', 'Loading…']
+const NOTE = /^Improvement values are for the buildings on the parcel at the valuation's date/
+const neighborhood = () =>
+  pane().getByText('Neighborhood').parentElement?.querySelector('dd')?.textContent
+const parcelReads = (calls: { method: string; input: unknown }[]) =>
+  calls
+    .filter((c) => c.method === 'getParcelsWithImprovementSummaryByParcelId')
+    .map((c) => (c.input as { valuationId?: string }).valuationId)
 
+describe('the values', () => {
+  test('the latest valuation by default, with totals and the note, in one read', async () => {
+    const { transport, calls } = fakeCivilOs()
+    await renderApp(`/parcels/${IDS.parcel}`, transport)
+    await pane().findByRole('heading', { name: 'Values' })
+    expect(cells()).toEqual(LATEST_VALUES)
+    expect(pane().getByText(NOTE)).toBeDefined()
+    // Right under the selector, before the rest of the parcel.
+    expect(pane().getAllByRole('heading').slice(0, 2).map((h) => h.textContent)).toEqual([
+      'Values',
+      'Parcel: 2 Fixture Way, Testville ZZ000',
+    ])
+    expect(parcelReads(calls)).toEqual([IDS.valuation])
+    // They're no longer among the other fields.
+    expect(pane().queryByText(/value/i, { selector: 'dt' })).toBeNull()
+  })
+
+  test('the one in the URL, in one read; no total without both parts', async () => {
+    const { transport, calls } = fakeCivilOs()
+    await renderApp(`/parcels/${IDS.parcel}?valuationId=${IDS.olderValuation}`, transport)
+    await pane().findByRole('heading', { name: 'Values' })
+    expect(cells()).toEqual(values(['$100,000.00', '$90,000.00'], ['—', '—'], ['—', '—']))
+    expect(parcelReads(calls)).toEqual([IDS.olderValuation])
+  })
+
+  test('improvements worth zero still have a total', async () => {
+    const { transport } = fakeCivilOs()
+    await renderApp(`/parcels/${IDS.parcel}?valuationId=${IDS.futureValuation}`, transport)
+    await pane().findByRole('heading', { name: 'Values' })
+    expect(cells()).toEqual(
+      values(['$120,000.00', '$108,000.00'], ['$0.00', '$0.00'], ['$120,000.00', '$108,000.00']),
+    )
+  })
+
+  test('choosing another: only the values load, and switching back is immediate', async () => {
+    const { transport, calls } = fakeCivilOs({ transfers: 1, parcelDelayMs: 50 })
+    await renderApp(`/parcels/${IDS.parcel}`, transport)
+    await pane().findByRole('link', { name: 'North Fixture' })
+    await pane().findAllByRole('link', { name: /^90000000-/ })
+    const select = () => pane().getByRole<HTMLSelectElement>('combobox', { name: 'Valuation' })
+
+    fireEvent.change(select(), { target: { value: IDS.olderValuation } })
+    // Never the old values once the selector has the new date.
+    await waitFor(() => expect(select().value).toBe(IDS.olderValuation))
+    expect(cells()).toEqual(values(LOADING, LOADING, LOADING))
+    expect(neighborhood()).toBe('North Fixture')
+    await waitFor(() => expect(cells()[1]).toEqual(['Land', '$100,000.00', '$90,000.00']))
+
+    fireEvent.change(select(), { target: { value: 'latest' } })
+    await waitFor(() => expect(select().value).toBe('latest'))
+    expect(cells()).toEqual(LATEST_VALUES)
+    expect(parcelReads(calls)).toEqual([IDS.valuation, IDS.olderValuation])
+    expect(calls.filter((c) => c.method === 'getTransfersByParcelId')).toHaveLength(1)
+  })
+
+  test('changing the definition leaves the values, and changing both loads both', async () => {
+    const { transport } = fakeCivilOs({ parcelDelayMs: 50 })
+    await renderApp(`/parcels/${IDS.parcel}`, transport)
+    await pane().findByRole('link', { name: 'North Fixture' })
+    fireEvent.change(pane().getByRole('combobox', { name: 'Neighborhood definition' }), {
+      target: { value: IDS.definitionB },
+    })
+    expect(neighborhood()).toBe('Loading…')
+    expect(cells()).toEqual(LATEST_VALUES)
+    fireEvent.change(pane().getByRole('combobox', { name: 'Valuation' }), {
+      target: { value: IDS.olderValuation },
+    })
+    await waitFor(() => expect(cells()[1]).toEqual(['Land', ...LOADING]))
+    expect(neighborhood()).toBe('Loading…')
+    await waitFor(() => expect(cells()[1]).toEqual(['Land', '$100,000.00', '$90,000.00']))
+    expect(neighborhood()).toBe('—')
+  })
+
+  test.each(['nope', '1', IDS.missing])(
+    'valuationId=%s: the message, no values, and the ID is never sent',
+    async (id) => {
+      const { transport, calls } = fakeCivilOs()
+      await renderApp(`/parcels/${IDS.parcel}?valuationId=${id}`, transport)
+      await pane().findByRole('heading', { name: 'Values' })
+      expect(pane().getByRole('status').textContent).toBe(
+        "This link's valuation wasn't found. Choose another to see values.",
+      )
+      expect(cells()).toEqual(NO_VALUES)
+      expect(pane().queryByText(NOTE)).toBeNull()
+      expect(parcelReads(calls)).toEqual([undefined])
+    },
+  )
+
+  test('a failed list shows its error, and the parcel still loads, with no values', async () => {
+    const { transport, calls } = fakeCivilOs({ valuations: 'fail' })
+    await renderApp(`/parcels/${IDS.parcel}?valuationId=${IDS.valuation}`, transport)
+    await pane().findByRole('heading', { name: /^Parcel:/ })
+    expect((await pane().findByRole('alert')).textContent).toBe('Unavailable: no valuations read')
+    expect(cells()).toEqual(NO_VALUES)
+    expect(parcelReads(calls)).toEqual([undefined])
+  })
+})
+
+describe('the neighborhood definition', () => {
   test('changing it reads the parcel again under it, and nothing else', async () => {
     const { transport, calls } = fakeCivilOs({ transfers: 1, parcelDelayMs: 50 })
     await renderApp(`/parcels/${IDS.parcel}`, transport)

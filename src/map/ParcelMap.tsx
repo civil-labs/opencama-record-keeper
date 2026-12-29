@@ -5,7 +5,7 @@ import { Code, ConnectError } from '@connectrpc/connect'
 import { useTransport } from '@connectrpc/connect-query'
 import * as stylex from '@stylexjs/stylex'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate, useParams, useRouteContext } from '@tanstack/react-router'
+import { useNavigate, useParams, useRouteContext, useSearch } from '@tanstack/react-router'
 import {
   Map as MapLibreMap,
   setWorkerUrl,
@@ -24,6 +24,7 @@ import { currentPath } from '../auth.ts'
 import { ErrorAlert } from '../components/ErrorAlert.tsx'
 import { featureIdToBigInt, featureIdToNumber } from '../links.tsx'
 import { currentDefinitionId } from '../neighborhoodDefinition.ts'
+import { currentValuationId } from '../valuation.ts'
 import {
   boundsFromExtent,
   boundsFromMetadata,
@@ -159,6 +160,7 @@ function MapView({ bounds, onNote }: { bounds: Bounds; onNote: MapNote }) {
   const transport = useTransport()
   const navigate = useNavigate()
   const { parcelId } = useParams({ strict: false })
+  const { valuationId } = useSearch({ from: '/app' })
   const container = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<unknown>(null)
   // The map, once it has loaded and fitted the instance. Selection waits for it.
@@ -166,10 +168,11 @@ function MapView({ bounds, onNote }: { bounds: Bounds; onNote: MapNote }) {
   // The highlighted feature, for layers added when a style (re)loads.
   const highlighted = useRef<number | null>(null)
 
-  // The map is created once; its click handler reads the latest values here.
-  const latest = useRef({ parcelId, onNote })
+  // The map is created once; its click handler reads the latest values here. So
+  // does selection, for the valuation: changing it must not select again.
+  const latest = useRef({ parcelId, onNote, valuationId })
   useEffect(() => {
-    latest.current = { parcelId, onNote }
+    latest.current = { parcelId, onNote, valuationId }
   })
 
   /**
@@ -290,12 +293,17 @@ function MapView({ bounds, onNote }: { bounds: Bounds; onNote: MapNote }) {
     async function select(parcelId: string) {
       // The same query as the pane, so no extra request. If it fails, the pane
       // shows why; the map just has nothing to show. Read once per selection:
-      // the feature doesn't depend on the definition.
+      // the feature doesn't depend on the definition or the valuation.
       let featureId: number | null = null
       try {
         const definitionId = currentDefinitionId(queryClient, transport, definitionChoice)
         const { parcels } = await queryClient.fetchQuery(
-          parcelQuery(transport, parcelId, definitionId),
+          parcelQuery(
+            transport,
+            parcelId,
+            definitionId,
+            currentValuationId(queryClient, transport, latest.current.valuationId),
+          ),
         )
         const id = parcels[parcelId]?.parcelDetails?.featureId
         featureId = id === undefined ? null : featureIdToNumber(id)

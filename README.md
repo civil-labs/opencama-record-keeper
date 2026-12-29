@@ -26,7 +26,7 @@ npm run dev       # http://localhost:3000
 
 The dev server must run on port 3000, the redirect URI registered for the local
 stack's `record-keeper-dev` client (a public client, added in civil-os #60).
-The local stack must be Civil OS v0.11.0 or later.
+The local stack must be Civil OS v0.11.1 or later.
 
 | Script | What |
 |---|---|
@@ -84,9 +84,10 @@ The instance has to accept the app:
 The app sends the gateway its **access token**, not the ID token, and a session lasts
 as long as the access token.
 
-**Upgrading to v0.5.0:** it needs Civil OS v0.11.0 or later, so upgrade Civil OS first.
+**Upgrading to v0.5.0:** it needs Civil OS v0.11.1 or later, so upgrade Civil OS first.
 In between, v0.4.0 works, except that every neighborhood's page says it has no
-definitions. `config.json` doesn't change.
+definitions. On Civil OS v0.11.0, v0.5.0 can show missing or incomplete values for
+older valuations, with no error. `config.json` doesn't change.
 
 **Upgrading to v0.4.0,** in this order:
 

@@ -7,6 +7,7 @@ import { useCallback, useState } from 'react'
 import { ParcelMap } from '../map/ParcelMap.tsx'
 import { sizes, spacing } from '../theme/tokens.stylex.ts'
 import { NeighborhoodDefinitionSelect } from './NeighborhoodDefinitionSelect.tsx'
+import { ValuationSelect } from './ValuationSelect.tsx'
 
 const styles = stylex.create({
   grid: {
@@ -41,8 +42,9 @@ export function ParcelsLayout() {
         <ParcelMap onNote={onNote} />
       </div>
       <section aria-label="Parcel details" {...stylex.props(styles.pane)}>
-        {/* Part of the layout, so it stays put while the selection changes. */}
+        {/* Part of the layout, so they stay put while the selection changes. */}
         <NeighborhoodDefinitionSelect />
+        <ValuationSelect />
         {note && note.parcelId === parcelId && <p role="status">{note.message}</p>}
         <Outlet />
       </section>

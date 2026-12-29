@@ -7,7 +7,7 @@ and the header of `database/fixtures/synthetic.sql`).
 
 ## Setup
 
-1. In civil-os (v0.11.0 or later), start from a clean stack: `mise run down`, then
+1. In civil-os (v0.11.1 or later), start from a clean stack: `mise run down`, then
    `mise run up`.
 2. Here, run `npm ci`, then `npm run dev`, and open <http://localhost:3000>.
    **Or, to check an image** instead of the dev server, run it on port 3000:
@@ -34,7 +34,7 @@ That's expected.
 - [ ] `/` redirects to `/parcels`.
 - [ ] The map shows the whole instance: all 19 parcel squares, with a gap at the top
       right, and none cut off.
-- [ ] The pane shows only the "Neighborhood definition" selector.
+- [ ] The pane shows only the "Neighborhood definition" and "Valuation" selectors.
 
 ## 2. Selecting a parcel
 

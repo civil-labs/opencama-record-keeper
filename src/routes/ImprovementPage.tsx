@@ -1,10 +1,10 @@
 // An improvement (spec: Improvement page): its fields, then the parcels it
 // sits on and the owners recorded on it. Both lists come whole with the
-// improvement, so neither is paginated. No values: the app chooses no
-// valuation.
+// improvement, so neither is paginated. Its values are the selected
+// valuation's (docs/valuation-selector/spec.md).
 import type { Improvement, ImprovementShare } from '@civil-labs/civil-os-api'
 import { useTransport } from '@connectrpc/connect-query'
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { notFound, useParams } from '@tanstack/react-router'
 import { improvementQuery } from '../api/improvements.ts'
 import {
@@ -17,6 +17,8 @@ import { partiesByIdQuery } from '../api/parties.ts'
 import { ErrorAlert } from '../components/ErrorAlert.tsx'
 import { Fields, type Field } from '../components/Fields.tsx'
 import { RecordLink } from '../links.tsx'
+import { showMoney } from '../money.ts'
+import { useValuation, ValuationSelect } from './ValuationSelect.tsx'
 
 type Names = Record<string, string | undefined>
 
@@ -33,13 +35,16 @@ export function improvementLabel(improvement: Improvement, typeNames: Names): st
 
 /**
  * The fields, in proto order. Every count is optional and passed straight
- * through: unset shows as "—", and a recorded 0 as "0".
+ * through: unset shows as "—", and a recorded 0 as "0". The values are money.
  */
 export function improvementFields(
   improvement: Improvement,
   names: { types: Names; conditions: Names; qualities: Names },
+  /** Another valuation's values are being read, so these aren't shown. */
+  valuesLoading: boolean,
 ): Field[] {
   const { conditionId, qualityId } = improvement
+  const money = (value: string | undefined) => (valuesLoading ? 'Loading…' : showMoney(value))
   return [
     { label: 'Improvement ID', kind: 'text', value: improvement.improvementId },
     {
@@ -78,6 +83,8 @@ export function improvementFields(
     { label: 'Units', kind: 'text', value: improvement.units },
     { label: 'Year built', kind: 'text', value: improvement.yearBuilt },
     { label: 'Effective year built', kind: 'text', value: improvement.effectiveYearBuilt },
+    { label: 'Market value', kind: 'text', value: money(improvement.marketValue) },
+    { label: 'Assessed value', kind: 'text', value: money(improvement.assessedValue) },
     { label: 'Properties', kind: 'json', value: improvement.properties },
   ]
 }
@@ -85,12 +92,27 @@ export function improvementFields(
 export function ImprovementPage() {
   const { improvementId } = useParams({ from: '/app/improvements/$improvementId' })
   const transport = useTransport()
-  const { data } = useSuspenseQuery(improvementQuery(transport, improvementId))
+  const { valuationId } = useValuation()
+  // The loader fetched this under the same valuation. Another is a new query:
+  // keep this improvement's previous result while it loads.
+  const query = useQuery({
+    ...improvementQuery(transport, improvementId, valuationId),
+    placeholderData: (previous) => (previous?.improvements[improvementId] ? previous : undefined),
+  })
   // A lookup that's loading or failed leaves its IDs unlabelled.
   const types = useQuery(improvementTypesQuery(transport))
   const conditions = useQuery(improvementConditionsQuery(transport))
   const qualities = useQuery(improvementQualitiesQuery(transport))
-  const improvement = data.improvements[improvementId]
+  // The selector stays on these, so another valuation can be chosen.
+  if (!query.data) {
+    return (
+      <>
+        <ValuationSelect />
+        {query.isError ? <ErrorAlert error={query.error} /> : <p>Loading…</p>}
+      </>
+    )
+  }
+  const improvement = query.data.improvements[improvementId]
   if (!improvement) throw notFound()
   const names = {
     types: labels(types.data?.improvementTypes),
@@ -99,8 +121,12 @@ export function ImprovementPage() {
   }
   return (
     <>
+      <ValuationSelect />
       <h1>Improvement: {improvementLabel(improvement, names.types)}</h1>
-      <Fields fields={improvementFields(improvement, names)} />
+      <Fields fields={improvementFields(improvement, names, query.isPlaceholderData)} />
+      {valuationId !== undefined && (
+        <p>Values are from the selected valuation. Everything else on this page is current.</p>
+      )}
       <ParcelsSection improvement={improvement} />
       <OwnersSection owners={improvement.parties} />
     </>

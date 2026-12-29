@@ -14,8 +14,8 @@ export const RECORD_STALE_TIME = 30_000
 export const lookupQueryOptions = { staleTime: Infinity } as const
 
 /**
- * Neighborhood definitions: fetched on app load for the parcels page's
- * selector, and never refetched or dropped while the app is open.
+ * Neighborhood definitions and valuations: fetched on app load for their
+ * selectors, and never refetched or dropped while the app is open.
  */
 export const definitionsQueryOptions = {
   staleTime: Infinity,

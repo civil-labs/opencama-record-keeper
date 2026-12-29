@@ -8,6 +8,7 @@ import {
   NeighborhoodsService,
   ParcelsService,
   RealPropertyTransfersService,
+  ValuationsService,
   ZoningService,
 } from '@civil-labs/civil-os-api'
 import {
@@ -24,6 +25,12 @@ export const IDS = {
   neighborhood: '71000000-0000-4000-8000-000000000001',
   definitionA: '70000000-0000-4000-8000-000000000001',
   definitionB: '70000000-0000-4000-8000-000000000002',
+  /** 2025-01-01: the latest, so the default. */
+  valuation: '60000000-0000-4000-8000-000000000001',
+  /** 2023-01-01 */
+  olderValuation: '60000000-0000-4000-8000-000000000002',
+  /** 2999-01-01 */
+  futureValuation: '60000000-0000-4000-8000-000000000003',
   address: '20000000-0000-4000-8000-000000000002',
   partyA: '30000000-0000-4000-8000-000000000002',
   partyB: '30000000-0000-4000-8000-000000000003',
@@ -85,6 +92,33 @@ export const SEARCH_HITS = [
   },
 ]
 
+const valuationOn = (id: string, date: string) => ({
+  id,
+  valuationTimestamp: { seconds: BigInt(Date.parse(date) / 1000), nanos: 0 },
+})
+
+const VALUATIONS = [
+  valuationOn(IDS.valuation, '2025-01-01T00:00Z'),
+  valuationOn(IDS.olderValuation, '2023-01-01T00:00Z'),
+  valuationOn(IDS.futureValuation, '2999-01-01T00:00Z'),
+]
+
+/**
+ * Each valuation's values. The older one has no improvement values, and the
+ * future one recorded them as zero.
+ */
+const VALUES: Record<string, { land: string[]; improvements: string[] }> = {
+  [IDS.valuation]: {
+    land: ['110000.0000', '99000.0000'],
+    improvements: ['84000.0000', '75600.0000'],
+  },
+  [IDS.olderValuation]: { land: ['100000.0000', '90000.0000'], improvements: [] },
+  [IDS.futureValuation]: {
+    land: ['120000.0000', '108000.0000'],
+    improvements: ['0.0000', '0.0000'],
+  },
+}
+
 export interface FakeCalls {
   calls: { method: string; input: unknown }[]
 }
@@ -94,8 +128,13 @@ export function fakeCivilOs(
     transfers?: number
     /** Delay parcel reads, in milliseconds, to observe loading states. */
     parcelDelayMs?: number
+    /** Improvement reads under this valuation take 50 ms, or fail. */
+    slowImprovementValuation?: string
+    failImprovementValuation?: string
     /** The definitions call fails, or returns none. */
     definitions?: 'fail' | 'none'
+    /** The valuations call fails, or returns none, or only the future one. */
+    valuations?: 'fail' | 'none' | 'future'
     /** The address page's parties section fails. */
     failPartiesByAddress?: boolean
     /** Delay searches, in milliseconds, or by query text. */
@@ -154,6 +193,18 @@ export function fakeCivilOs(
         return { neighborhoodDefinitions }
       },
     })
+    router.service(ValuationsService, {
+      getValuations: () => {
+        record('getValuations', {})
+        if (options.valuations === 'fail') throw new ConnectError('no valuations read', Code.Unavailable)
+        const served = VALUATIONS.filter(({ id }) =>
+          options.valuations === 'none'
+            ? false
+            : options.valuations !== 'future' || id === IDS.futureValuation,
+        )
+        return { valuations: Object.fromEntries(served.map((v) => [v.id, v])) }
+      },
+    })
     router.service(ParcelsService, {
       searchParcelsAddresses: async (req, context) => {
         record('searchParcelsAddresses', req)
@@ -187,6 +238,7 @@ export function fakeCivilOs(
         record('getParcelsWithImprovementSummaryByParcelId', req)
         if (options.parcelDelayMs) await new Promise((r) => setTimeout(r, options.parcelDelayMs))
         const parcels: Record<string, object> = {}
+        const values = VALUES[req.valuationId ?? '']
         for (const id of req.parcelIds) {
           if (id === IDS.parcel) {
             parcels[id] = {
@@ -201,6 +253,8 @@ export function fakeCivilOs(
                 neighborhoodId:
                   req.neighborhoodDefinitionId === IDS.definitionA ? IDS.neighborhood : undefined,
                 landAreaSqFt: 4520.838,
+                marketLandValue: values?.land[0],
+                assessedLandValue: values?.land[1],
                 zoningIds: [IDS.zoning],
                 properties: '{"n": 2}',
               },
@@ -212,6 +266,8 @@ export function fakeCivilOs(
                 totalFullBathrooms: 2,
                 totalHalfBathrooms: 1,
                 totalBathrooms: 2.5,
+                totalMarketImprovementValue: values?.improvements[0],
+                totalAssessedImprovementValue: values?.improvements[1],
               },
             }
           } else if (id === IDS.parcelNoGeometry) {
@@ -340,8 +396,16 @@ export function fakeCivilOs(
       },
     })
     router.service(ImprovementsService, {
-      getImprovementsById: (req) => {
+      getImprovementsById: async (req) => {
         record('getImprovementsById', req)
+        const { valuationId = '' } = req
+        if (valuationId && valuationId === options.failImprovementValuation) {
+          throw new ConnectError('reader down', Code.Unavailable)
+        }
+        if (valuationId && valuationId === options.slowImprovementValuation) {
+          await new Promise((r) => setTimeout(r, 50))
+        }
+        const values = VALUES[valuationId]?.improvements
         const improvements: Record<string, object> = {}
         if (req.improvementIds.includes(IDS.improvement)) {
           improvements[IDS.improvement] = {
@@ -358,6 +422,8 @@ export function fakeCivilOs(
             units: 1,
             yearBuilt: 1982,
             effectiveYearBuilt: 1992,
+            marketValue: values?.[0],
+            assessedValue: values?.[1],
             properties: '{"stories": 2}',
             parcels: [{ parcelId: IDS.parcel, featureId: 1002n, isPrimary: true }],
             parties: [
