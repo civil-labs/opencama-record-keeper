@@ -110,4 +110,6 @@ and so do all 288 tests, against 287 on `main`.
 
 ## As built
 
-Nothing yet.
+| Date | Step | Departure | Why |
+|---|---|---|---|
+| 2026-12-29 | 2 | `docs/address-search/smoke.md`: `2 fixture way` now lists the address twice, not once. | Since public API 0.8.0, address search also returns parcels with no geometry, which the spec doesn't mention. The app needs no change: each entry opens its own parcel. |

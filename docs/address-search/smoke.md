@@ -8,7 +8,7 @@ The data is described in the header of civil-os
 
 ## Setup
 
-1. In civil-os (v0.6.0 or later), start from a clean stack: `mise run down`,
+1. In civil-os (v0.11.0 or later), start from a clean stack: `mise run down`,
    then `mise run up`.
 2. Here, run `npm ci`, then `npm run dev`, and open <http://localhost:3000>.
 3. Sign in as `dev@example.com` with password `civil-os-dev-password`, the
@@ -41,8 +41,9 @@ The data is described in the header of civil-os
 - [ ] Typing `20 fixture way` or `21 fixture way` never lists
       "20 Fixture Way" (voided parcel 20) or "21 Fixture Way" (address 21 is
       on no parcel).
-- [ ] Typing `2 fixture way` lists "2 Fixture Way" once: parcel 21 shares
-      that address but has no geometry, so it's hidden.
+- [ ] Typing `2 fixture way` lists "2 Fixture Way" twice: parcels 2 and 21
+      share that address. Each opens its own parcel, and parcel 21 says
+      "This parcel has no map geometry.".
 - [ ] While a new search loads after an earlier one, the earlier addresses
       stay, dimmed, with "Searching…". Throttle the network in devtools to
       see it.
