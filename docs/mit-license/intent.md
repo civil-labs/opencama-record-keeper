@@ -22,7 +22,7 @@ those rights:
 ## Proposed outcome
 
 1. **A `LICENSE` file at the root** holds the MIT license, with the same text and
-   copyright line as Civil OS and Model Runner: `Copyright (c) 2026 Civil Labs`.
+   copyright line as Civil OS and Model Runner: `Copyright (c) 2026 Civil Labs LLC`.
 2. **The README says so,** in a License section that links to the file.
 3. **`package.json` has `"license": "MIT"`.**
 4. **GitHub recognises it** and shows MIT on the repo's page.
