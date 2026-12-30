@@ -128,3 +128,7 @@ comment explains why it exists.
   with access tokens for its audience (intent, spec, plan and smoke checklist).
 - [`docs/github-setup.md`](docs/github-setup.md): the repository settings CI and
   releases need.
+
+## License
+
+[MIT](LICENSE)
